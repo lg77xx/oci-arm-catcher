@@ -85,6 +85,7 @@ impl LaunchArgs {
             boot_volume_gb: self.boot_volume_gb.or(before.boot_volume_gb),
             retry_interval: self.retry_interval.or(before.retry_interval),
             max_attempts: self.max_attempts.or(before.max_attempts),
+            count: self.count.or(before.count),
         }
     }
 }
@@ -139,6 +140,12 @@ pub struct LaunchArgs {
     /// Give up after this many attempts [default: never].
     #[arg(long, env = "MAX_ATTEMPTS", value_name = "N")]
     pub max_attempts: Option<u64>,
+
+    /// How many instances to end up with. Each extra one gets `-2`, `-3`... appended to
+    /// DISPLAY_NAME. Free allowance: E2.1.Micro up to 2; A1.Flex as many as OCPUS/MEMORY_GB
+    /// fit in 2 OCPU / 12 GB total. [default: 1]
+    #[arg(long, env = "COUNT", value_name = "N")]
+    pub count: Option<u32>,
 }
 
 #[derive(Debug, Clone, ClapArgs)]

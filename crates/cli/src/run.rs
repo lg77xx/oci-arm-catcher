@@ -110,32 +110,58 @@ fn catch(
 
     let notifier = Notifier::from_env(env_file);
     match catcher::run(&client, &plan, &mut Console::new()) {
-        Ok(instance) => {
-            let message = format!("SUCCESS! Instance created: {}", instance.id);
-            println!("\n{}", ui::green(&format!("✓ {message}")));
-            let state = instance.lifecycle_state.as_deref().unwrap_or("unknown");
-            println!("State: {state}");
-            let console = format!(
-                "https://cloud.oracle.com/compute/instances/{}?region={}",
-                instance.id,
-                client.region()
-            );
-            println!("Console: {console}");
+        Ok(instances) => {
+            println!();
+            let mut lines = Vec::new();
+            for instance in &instances {
+                let state = instance.lifecycle_state.as_deref().unwrap_or("unknown");
+                let console = format!(
+                    "https://cloud.oracle.com/compute/instances/{}?region={}",
+                    instance.id,
+                    client.region()
+                );
+                println!(
+                    "{}",
+                    ui::green(&format!("✓ {} is created ({state})", instance.id))
+                );
+                println!("Console: {console}");
+                lines.push(format!("{} ({state})\n{console}", instance.id));
+            }
+            let message = if instances.len() == 1 {
+                format!("SUCCESS! Instance created: {}", instances[0].id)
+            } else {
+                format!("SUCCESS! {} instances created", instances.len())
+            };
             ui::notify(&message);
             if let Some(notifier) = &notifier {
-                let text = format!("{} ({state})\n{}\n{console}", d.display_name, d.shape);
-                report_send(notifier.send("Oracle instance created", &text));
+                let title = if instances.len() == 1 {
+                    "Oracle instance created"
+                } else {
+                    "Oracle instances created"
+                };
+                // The first instance keeps DISPLAY_NAME as is; later ones are `-2`, `-3`, ...
+                let text = format!(
+                    "{} \u{00d7}{}  {}\n\n{}",
+                    d.display_name,
+                    instances.len(),
+                    d.shape,
+                    lines.join("\n\n")
+                );
+                report_send(notifier.send(title, &text));
             }
             Ok(())
         }
         Err(error) => {
             ui::notify(&format!("Stopped: {error}"));
             if let Some(notifier) = &notifier {
-                let text = format!("{}\n{}", d.shape, error);
+                let text = format!("{}
+{}", d.shape, error);
                 report_send(notifier.send("Hunt stopped", &text));
             }
             Err(match hint_for(&error) {
-                Some(hint) => anyhow::anyhow!("{error}\n\nhint: {hint}"),
+                Some(hint) => anyhow::anyhow!("{error}
+
+hint: {hint}"),
                 None => error.into(),
             })
         }

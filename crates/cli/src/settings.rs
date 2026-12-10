@@ -140,6 +140,10 @@ pub fn plan(args: &LaunchArgs, file: &EnvFile) -> Result<Plan> {
     let boot_volume_gb = pick(args.boot_volume_gb, file, "BOOT_VOLUME_GB")?;
     let interval = pick(args.retry_interval, file, "RETRY_INTERVAL")?.unwrap_or(DEFAULT_INTERVAL);
     let max_attempts = pick(args.max_attempts, file, "MAX_ATTEMPTS")?;
+    let count = pick(args.count, file, "COUNT")?.unwrap_or(1);
+    if count == 0 {
+        bail!(UsageError::new("COUNT=0: ask for at least 1 instance"));
+    }
 
     let availability_domains: Vec<String> = ads
         .iter()
@@ -216,6 +220,7 @@ pub fn plan(args: &LaunchArgs, file: &EnvFile) -> Result<Plan> {
         availability_domains,
         interval: Duration::from_secs(interval),
         max_attempts,
+        count,
     })
 }
 
@@ -385,5 +390,30 @@ MEMORY_GB=12
         let err = plan(&LaunchArgs::default(), &file).unwrap_err();
         let msg = err.to_string();
         assert!(msg.contains("single AVAILABILITY_DOMAIN"), "{msg}");
+    }
+}
+
+#[cfg(test)]
+mod count_tests {
+    use super::*;
+
+    #[test]
+    fn count_defaults_to_one_and_reads_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = env_with_key(dir.path());
+        assert_eq!(plan(&LaunchArgs::default(), &file).unwrap().count, 1);
+
+        let mut file = file;
+        file.insert("COUNT".into(), "2".into());
+        assert_eq!(plan(&LaunchArgs::default(), &file).unwrap().count, 2);
+    }
+
+    #[test]
+    fn count_zero_is_a_usage_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut file = env_with_key(dir.path());
+        file.insert("COUNT".into(), "0".into());
+        let err = plan(&LaunchArgs::default(), &file).unwrap_err();
+        assert!(err.to_string().contains("COUNT"), "{err}");
     }
 }

@@ -53,6 +53,19 @@ impl Environment for Console {
                 };
                 println!("  -> {line}  {}", dim(&format!("[{label}]")));
             }
+            Event::Caught { number, instance } => {
+                println!(
+                    "{} ✓ Instance #{number} created: {}",
+                    green(&self.stamp()),
+                    instance.id
+                );
+            }
+            Event::Waiting { wait } => {
+                println!(
+                    "  {}",
+                    dim(&format!("next one in {}s", wait.as_secs()))
+                );
+            }
         }
     }
 

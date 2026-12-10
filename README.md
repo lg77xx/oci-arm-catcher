@@ -224,6 +224,7 @@ a line in `.env`.
 | `RETRY_INTERVAL` | no | `300` | Seconds between attempts |
 | `BOOT_VOLUME_GB` | no | 50 (Oracle's default) | Boot volume size; the 200 GB Always Free block storage is shared by all boot and block volumes |
 | `MAX_ATTEMPTS` | no | unlimited | Give up after this many attempts |
+| `COUNT` | no | `1` | How many instances to end up with. Extra ones get `-2`, `-3`… appended to `DISPLAY_NAME`. The free allowance is a total you can split: E2.1.Micro `COUNT=2`; A1.Flex either `COUNT=1` with `OCPUS=2`/`MEMORY_GB=12`, or `COUNT=2` with `OCPUS=1`/`MEMORY_GB=6`. |
 | `NOTIFY_URL` | no | — | Webhook POSTed when the hunt ends. Feishu/Lark bot URLs get Feishu's body shape; anything else gets `{"title","text"}` (ntfy, Bark, Slack, self-hosted). Also read as `NOTIFY_WEBHOOK`. Secrets in the URL are redacted from errors. |
 
 Credentials come from `~/.oci/config` (`--oci-config`, `--profile` to change).
@@ -251,6 +252,24 @@ OCI console).
 > Multi-AD regions (Ashburn/Phoenix/Frankfurt etc.) have 3 ADs, but E2.1.Micro
 > is typically eligible in only one of them — confirm the "Always Free Eligible"
 > one before running.
+
+### More than one instance
+
+Always Free gives you a **total**, not a single instance, and `COUNT` lets you take
+it in pieces. The hunt keeps going after the first success, names the next one
+`<DISPLAY_NAME>-2` (then `-3`, …), and waits the full `RETRY_INTERVAL` before asking
+again — a win never makes it hammer. If OCI answers `LimitExceeded` *after* at least
+one instance exists, that is a normal finish (you have everything your quota allows),
+not an error.
+
+| Shape | Settings | Result |
+|---|---|---|
+| `VM.Standard.E2.1.Micro` | `COUNT=2` | both free micro instances |
+| `VM.Standard.A1.Flex` | `COUNT=1`, `OCPUS=2`, `MEMORY_GB=12` | one full-size ARM box |
+| `VM.Standard.A1.Flex` | `COUNT=2`, `OCPUS=1`, `MEMORY_GB=6` | two half-size ARM boxes |
+
+Both E2 instances must sit in the same (single eligible) AD; A1 instances rotate ADs
+as usual. One notification is sent at the end listing every instance.
 
 ### Multi-AD rotation
 
