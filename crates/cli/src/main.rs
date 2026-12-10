@@ -1,4 +1,4 @@
-//! `oci-arm-catcher` — grab Oracle Cloud's free ARM capacity the moment it appears.
+//! `oci-arm-catcher` — grab Oracle Cloud Always Free capacity the moment it appears.
 
 /// `println!` that exits quietly when stdout is a closed pipe (`… | head -1`),
 /// the way `cat` and `grep` do, instead of panicking. Declared before the modules so it

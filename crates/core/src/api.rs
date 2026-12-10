@@ -7,8 +7,15 @@ use serde::{Deserialize, Serialize};
 use oci_request_signer::Result;
 use oci_request_signer::{Client, encode};
 
-/// The Always Free Ampere shape.
+/// The Always Free Ampere shape (ARM, flexible).
 pub const A1_FLEX: &str = "VM.Standard.A1.Flex";
+/// The Always Free AMD micro shape (x86_64, fixed size: 1/8 OCPU, 1 GB).
+pub const E2_MICRO: &str = "VM.Standard.E2.1.Micro";
+
+/// Flexible shapes (`.Flex`) take a `shapeConfig`; fixed shapes must not send one.
+pub fn is_flex(shape: &str) -> bool {
+    shape.ends_with(".Flex")
+}
 
 const API: &str = "/20160918";
 
@@ -24,8 +31,10 @@ pub struct LaunchDetails {
     pub display_name: String,
     /// Shape name.
     pub shape: String,
-    /// OCPUs and memory for a flexible shape.
-    pub shape_config: ShapeConfig,
+    /// OCPUs and memory for a flexible shape. Fixed shapes (e.g. `VM.Standard.E2.1.Micro`)
+    /// must omit it or OCI rejects the request.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shape_config: Option<ShapeConfig>,
     /// Boot image.
     pub source_details: SourceDetails,
     /// Primary VNIC.
@@ -144,8 +153,13 @@ pub trait Api {
     /// `ListSubnets` in a compartment.
     fn subnets(&self, compartment_id: &str) -> Result<Vec<Subnet>>;
 
-    /// Images for `operating_system` that run on A1.Flex, newest first.
-    fn a1_images(&self, compartment_id: &str, operating_system: &str) -> Result<Vec<Image>>;
+    /// Images for `operating_system` that run on `shape`, newest first.
+    fn shape_images(
+        &self,
+        compartment_id: &str,
+        operating_system: &str,
+        shape: &str,
+    ) -> Result<Vec<Image>>;
 }
 
 impl Api for Client {
@@ -193,14 +207,20 @@ impl Api for Client {
         )
     }
 
-    fn a1_images(&self, compartment_id: &str, operating_system: &str) -> Result<Vec<Image>> {
+    fn shape_images(
+        &self,
+        compartment_id: &str,
+        operating_system: &str,
+        shape: &str,
+    ) -> Result<Vec<Image>> {
         self.get(
             "iaas",
             &format!(
-                "{API}/images?compartmentId={}&operatingSystem={}&shape={A1_FLEX}\
+                "{API}/images?compartmentId={}&operatingSystem={}&shape={}\
                  &sortBy=TIMECREATED&sortOrder=DESC&limit=20",
                 encode(compartment_id),
-                encode(operating_system)
+                encode(operating_system),
+                encode(shape)
             ),
         )
     }
@@ -229,10 +249,10 @@ mod tests {
             compartment_id: "ocid1.tenancy".into(),
             display_name: "arm-free-1".into(),
             shape: A1_FLEX.into(),
-            shape_config: ShapeConfig {
+            shape_config: Some(ShapeConfig {
                 ocpus: 2.0,
                 memory_in_gbs: 12.0,
-            },
+            }),
             source_details: SourceDetails {
                 source_type: "image".into(),
                 image_id: "ocid1.image".into(),
@@ -252,9 +272,24 @@ mod tests {
         assert_eq!(json["createVnicDetails"]["assignPublicIp"], true);
         assert_eq!(json["metadata"]["ssh_authorized_keys"], "ssh-ed25519 AAAA");
 
-        let mut with_boot = details;
+        let mut with_boot = details.clone();
         with_boot.source_details.boot_volume_size_in_gbs = Some(100);
         let json = serde_json::to_value(&with_boot).unwrap();
         assert_eq!(json["sourceDetails"]["bootVolumeSizeInGBs"], 100);
+
+        // Fixed shape (e.g. E2.1.Micro): shapeConfig must be absent or OCI returns 400.
+        let mut micro = details;
+        micro.shape = E2_MICRO.into();
+        micro.shape_config = None;
+        let json = serde_json::to_value(&micro).unwrap();
+        assert!(json.get("shapeConfig").is_none());
+    }
+
+    #[test]
+    fn is_flex_matches_shape_name() {
+        assert!(is_flex(A1_FLEX));
+        assert!(is_flex("VM.Standard.A1.Flex"));
+        assert!(!is_flex(E2_MICRO));
+        assert!(!is_flex("VM.Standard.E2.1.Micro"));
     }
 }

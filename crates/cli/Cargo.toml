@@ -1,6 +1,6 @@
 [package]
 name = "oci-arm-catcher"
-description = "Grab Oracle Cloud's free ARM (A1.Flex) capacity the moment it appears — one binary, no OCI CLI"
+description = "Grab Oracle Cloud Always Free capacity (A1.Flex / E2.1.Micro) the moment it appears — one binary, no OCI CLI"
 keywords = ["oci", "oracle-cloud", "ampere", "arm", "free-tier"]
 categories = ["command-line-utilities"]
 readme = "../../README.md"

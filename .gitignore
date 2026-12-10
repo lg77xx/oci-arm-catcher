@@ -1,8 +1,8 @@
 # ── Secrets / local config ────────────────────────────────────────────────────
-# Never commit your real config. Only .env.example is tracked.
+# Never commit your real config. Only *.env.example templates are tracked.
 .env
 *.env
-!.env.example
+!*.env.example
 
 # SSH keys / OCI key material
 *.pem

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail};
-use oci_arm_catcher_core::api::{A1_FLEX, ShapeConfig, SourceDetails, VnicDetails};
+use oci_arm_catcher_core::api::{A1_FLEX, ShapeConfig, SourceDetails, VnicDetails, is_flex};
 use oci_arm_catcher_core::expand_home;
 use oci_arm_catcher_core::{LaunchDetails, Plan};
 
@@ -126,10 +126,17 @@ pub fn plan(args: &LaunchArgs, file: &EnvFile) -> Result<Plan> {
     let subnet_id = pick(args.subnet_id.clone(), file, "SUBNET_ID")?;
     let image_id = pick(args.image_id.clone(), file, "IMAGE_ID")?;
     let ssh_key_file = pick(args.ssh_key_file.clone(), file, "SSH_KEY_FILE")?;
+    let shape = pick(args.shape.clone(), file, "SHAPE")?.unwrap_or_else(|| A1_FLEX.to_owned());
     let ocpus = pick(args.ocpus, file, "OCPUS")?;
     let memory_gb = pick(args.memory_gb, file, "MEMORY_GB")?;
     let display_name =
-        pick(args.display_name.clone(), file, "DISPLAY_NAME")?.unwrap_or("arm-free-1".into());
+        pick(args.display_name.clone(), file, "DISPLAY_NAME")?.unwrap_or_else(|| {
+            if is_flex(&shape) {
+                "arm-free-1".into()
+            } else {
+                "e2-micro-1".into()
+            }
+        });
     let boot_volume_gb = pick(args.boot_volume_gb, file, "BOOT_VOLUME_GB")?;
     let interval = pick(args.retry_interval, file, "RETRY_INTERVAL")?.unwrap_or(DEFAULT_INTERVAL);
     let max_attempts = pick(args.max_attempts, file, "MAX_ATTEMPTS")?;
@@ -149,11 +156,21 @@ pub fn plan(args: &LaunchArgs, file: &EnvFile) -> Result<Plan> {
         ("SUBNET_ID", subnet_id.is_some()),
         ("IMAGE_ID", image_id.is_some()),
         ("SSH_KEY_FILE", ssh_key_file.is_some()),
-        ("OCPUS", ocpus.is_some()),
-        ("MEMORY_GB", memory_gb.is_some()),
     ] {
         if !set {
             missing.push(name);
+        }
+    }
+    // OCPUS/MEMORY_GB only matter for flexible shapes. Fixed shapes (e.g. E2.1.Micro)
+    // must not carry a shapeConfig in the launch request.
+    if is_flex(&shape) {
+        for (name, set) in [
+            ("OCPUS", ocpus.is_some()),
+            ("MEMORY_GB", memory_gb.is_some()),
+        ] {
+            if !set {
+                missing.push(name);
+            }
         }
     }
     if !missing.is_empty() {
@@ -173,11 +190,11 @@ pub fn plan(args: &LaunchArgs, file: &EnvFile) -> Result<Plan> {
             availability_domain: String::new(),
             compartment_id: compartment_id.unwrap_or_default(),
             display_name,
-            shape: A1_FLEX.to_owned(),
-            shape_config: ShapeConfig {
+            shape: shape.clone(),
+            shape_config: is_flex(&shape).then(|| ShapeConfig {
                 ocpus: ocpus.unwrap_or_default(),
                 memory_in_gbs: memory_gb.unwrap_or_default(),
-            },
+            }),
             source_details: SourceDetails {
                 source_type: "image".to_owned(),
                 image_id: image_id.unwrap_or_default(),
@@ -264,7 +281,7 @@ MEMORY_GB=12
         let dir = tempfile::tempdir().unwrap();
         let plan = plan(&LaunchArgs::default(), &env_with_key(dir.path())).unwrap();
         assert_eq!(plan.availability_domains, ["Abcd:EU-AMSTERDAM-1-AD-1"]);
-        assert_eq!(plan.details.shape_config.ocpus, 2.0);
+        assert_eq!(plan.details.shape_config.as_ref().unwrap().ocpus, 2.0);
         assert_eq!(plan.details.display_name, "arm-free-1");
         assert_eq!(
             plan.details.metadata["ssh_authorized_keys"],
@@ -272,6 +289,30 @@ MEMORY_GB=12
         );
         assert_eq!(plan.interval, Duration::from_secs(300));
         assert_eq!(plan.details.source_details.boot_volume_size_in_gbs, None);
+    }
+
+    #[test]
+    fn fixed_shape_omits_shape_config_and_ocpus() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut file = env_with_key(dir.path());
+        file.remove("OCPUS");
+        file.remove("MEMORY_GB");
+        file.insert("SHAPE".into(), "VM.Standard.E2.1.Micro".into());
+        let plan = plan(&LaunchArgs::default(), &file).unwrap();
+        assert_eq!(plan.details.shape, "VM.Standard.E2.1.Micro");
+        assert_eq!(plan.details.display_name, "e2-micro-1");
+        // OCI rejects a shapeConfig on fixed shapes; core's own test covers the JSON.
+        assert!(plan.details.shape_config.is_none());
+    }
+
+    #[test]
+    fn explicit_shape_overrides_default() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut file = env_with_key(dir.path());
+        file.insert("SHAPE".into(), "VM.Standard.A1.Flex".into());
+        let plan = plan(&LaunchArgs::default(), &file).unwrap();
+        assert_eq!(plan.details.shape, "VM.Standard.A1.Flex");
+        assert!(plan.details.shape_config.is_some());
     }
 
     #[test]
@@ -285,7 +326,7 @@ MEMORY_GB=12
             ..LaunchArgs::default()
         };
         let plan = plan(&args, &file).unwrap();
-        assert_eq!(plan.details.shape_config.ocpus, 4.0);
+        assert_eq!(plan.details.shape_config.as_ref().unwrap().ocpus, 4.0);
         assert_eq!(plan.availability_domains, ["AD-1", "AD-2"]);
         assert_eq!(
             plan.details.source_details.boot_volume_size_in_gbs,

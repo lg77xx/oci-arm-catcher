@@ -236,10 +236,10 @@ mod tests {
                 compartment_id: "c".into(),
                 display_name: "d".into(),
                 shape: A1_FLEX.into(),
-                shape_config: ShapeConfig {
+                shape_config: Some(ShapeConfig {
                     ocpus: 2.0,
                     memory_in_gbs: 12.0,
-                },
+                }),
                 source_details: SourceDetails {
                     source_type: "image".into(),
                     image_id: "i".into(),
