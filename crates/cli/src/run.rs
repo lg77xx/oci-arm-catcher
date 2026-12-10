@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use anyhow::Result;
-use oci_arm_catcher_core::{A1_FLEX, Api as _, Client, Error, catcher};
+use oci_arm_catcher_core::{A1_FLEX, Api as _, Client, Error, catcher, is_flex};
 use oci_arm_catcher_core::{DEFAULT_PROFILE, Profile};
 
 use crate::args::{Args, Command, CommonArgs, DiscoverArgs, LaunchArgs};
@@ -71,12 +71,20 @@ fn catch(
         println!("{}", ui::dim(&format!("Profile: {}", common.profile)));
     }
     let d = &plan.details;
-    println!(
-        "Region: {}  |  {A1_FLEX}  |  OCPU: {}  |  RAM: {} GB",
-        client.region(),
-        d.shape_config.ocpus,
-        d.shape_config.memory_in_gbs
-    );
+    match &d.shape_config {
+        Some(size) => println!(
+            "Region: {}  |  {}  |  OCPU: {}  |  RAM: {} GB",
+            client.region(),
+            d.shape,
+            size.ocpus,
+            size.memory_in_gbs
+        ),
+        None => println!(
+            "Region: {}  |  {}  |  fixed size",
+            client.region(),
+            d.shape
+        ),
+    }
     if let Some(gb) = d.source_details.boot_volume_size_in_gbs {
         println!("Boot volume: {gb} GB");
     }
@@ -135,8 +143,9 @@ fn hint_for(error: &Error) -> Option<&'static str> {
     };
     Some(match (api.status, api.code.as_str()) {
         (_, "LimitExceeded") => {
-            "You are over your A1 allowance (Always Free: 2 OCPU / 12 GB in total). \
-             Lower OCPUS / MEMORY_GB or remove existing A1 instances."
+            "You are over your Always Free allowance for this shape. \
+             A1.Flex: 2 OCPU / 12 GB total. E2.1.Micro: up to 2 instances. \
+             Lower OCPUS / MEMORY_GB or remove existing instances."
         }
         (401, _) => {
             "Authentication failed. Make sure the key's fingerprint in ~/.oci/config matches \
@@ -194,19 +203,33 @@ fn discover(args: &DiscoverArgs, common: &CommonArgs, env_file: &EnvFile) -> Res
         .clone()
         .or_else(|| env_file.get("COMPARTMENT_ID").cloned())
         .unwrap_or_else(|| client.tenancy().to_owned());
+    let shape = args
+        .shape
+        .clone()
+        .or_else(|| env_file.get("SHAPE").cloned())
+        .unwrap_or_else(|| A1_FLEX.to_owned());
 
     println!(
         "# Region: {} — paste what you need into .env\n",
         client.region()
     );
+    println!("SHAPE=\"{shape}\"");
     println!("COMPARTMENT_ID=\"{compartment}\"");
 
     let ads = client.availability_domains()?;
     let names: Vec<_> = ads.iter().map(|ad| ad.name.as_str()).collect();
-    if names.len() > 1 {
+    // E2.1.Micro is limited to a single AD in multi-AD regions (Oracle docs), so
+    // rotating across all ADs would waste attempts. A1.Flex can use any AD.
+    if names.len() > 1 && is_flex(&shape) {
         println!("AVAILABILITY_DOMAINS=\"{}\"", names.join(","));
     } else if let Some(ad) = names.first() {
         println!("AVAILABILITY_DOMAIN=\"{ad}\"");
+        if names.len() > 1 {
+            println!(
+                "# Note: {shape} can only be created in one AD in multi-AD regions; \
+                 verify this AD has the \"Always Free Eligible\" label in the console."
+            );
+        }
     }
 
     let subnets = client.subnets(&compartment)?;
@@ -235,7 +258,7 @@ fn discover(args: &DiscoverArgs, common: &CommonArgs, env_file: &EnvFile) -> Res
         }
     }
 
-    let images = client.a1_images(&compartment, &args.os)?;
+    let images = client.shape_images(&compartment, &args.os, &shape)?;
     match images.first() {
         Some(image) => println!(
             "IMAGE_ID=\"{}\"  # {}",
@@ -243,7 +266,8 @@ fn discover(args: &DiscoverArgs, common: &CommonArgs, env_file: &EnvFile) -> Res
             image.display_name.as_deref().unwrap_or(&args.os)
         ),
         None => println!(
-            "# No A1 image found for \"{}\"; try --os \"Oracle Linux\"",
+            "# No image for shape {} and \"{}\"; try --os \"Oracle Linux\"",
+            shape,
             args.os
         ),
     }
@@ -256,6 +280,10 @@ fn discover(args: &DiscoverArgs, common: &CommonArgs, env_file: &EnvFile) -> Res
             break;
         }
     }
-    println!("OCPUS=2\nMEMORY_GB=12");
+    if is_flex(&shape) {
+        println!("OCPUS=2\nMEMORY_GB=12");
+    } else {
+        println!("# OCPUS/MEMORY_GB not needed for fixed shapes like {shape}");
+    }
     Ok(())
 }

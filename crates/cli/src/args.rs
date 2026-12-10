@@ -7,10 +7,10 @@ use std::path::PathBuf;
 
 use clap::{Args as ClapArgs, Parser, Subcommand};
 
-/// Grab Oracle Cloud's free ARM (A1.Flex) capacity the moment it appears.
+/// Grab Oracle Cloud Always Free capacity the moment it appears.
 ///
 /// Retries LaunchInstance until OCI stops answering "Out of host capacity", then launches your
-/// instance and notifies you. Talks to the OCI API directly: no OCI CLI, no Python.
+/// instance and notifies you. Supports A1.Flex (ARM) and E2.1.Micro (x86). No OCI CLI, no Python.
 #[derive(Debug, Parser)]
 #[command(name = "oci-arm-catcher", version)]
 pub struct Args {
@@ -76,6 +76,7 @@ impl LaunchArgs {
                 .or_else(|| before.ssh_key_file.clone()),
             ocpus: self.ocpus.or(before.ocpus),
             memory_gb: self.memory_gb.or(before.memory_gb),
+            shape: self.shape.clone().or_else(|| before.shape.clone()),
             display_name: self
                 .display_name
                 .clone()
@@ -102,7 +103,7 @@ pub struct LaunchArgs {
     #[arg(long, env = "SUBNET_ID", value_name = "OCID")]
     pub subnet_id: Option<String>,
 
-    /// ARM (aarch64) image OCID.
+    /// Image OCID matching the selected shape's architecture.
     #[arg(long, env = "IMAGE_ID", value_name = "OCID")]
     pub image_id: Option<String>,
 
@@ -110,15 +111,19 @@ pub struct LaunchArgs {
     #[arg(long, env = "SSH_KEY_FILE", value_name = "FILE")]
     pub ssh_key_file: Option<String>,
 
-    /// OCPUs (Always Free: 2 in total).
+    /// OCPUs (Flex shapes only). Always Free A1.Flex: 2 in total.
     #[arg(long, env = "OCPUS")]
     pub ocpus: Option<f32>,
 
-    /// Memory in GB (Always Free: 12 in total).
+    /// Memory in GB (Flex shapes only). Always Free A1.Flex: 12 in total.
     #[arg(long, env = "MEMORY_GB")]
     pub memory_gb: Option<f32>,
 
-    /// Instance name in the console [default: arm-free-1].
+    /// Shape to launch. Fixed shapes (e.g. VM.Standard.E2.1.Micro) ignore OCPUS/MEMORY_GB.
+    #[arg(long, env = "SHAPE", value_name = "NAME")]
+    pub shape: Option<String>,
+
+    /// Instance name in the console [default: arm-free-1 / e2-micro-1 by shape].
     #[arg(long, env = "DISPLAY_NAME")]
     pub display_name: Option<String>,
 
@@ -137,9 +142,13 @@ pub struct LaunchArgs {
 
 #[derive(Debug, Clone, ClapArgs)]
 pub struct DiscoverArgs {
-    /// Operating system to find the latest A1 image for.
+    /// Operating system to find the latest image for.
     #[arg(long, default_value = "Canonical Ubuntu")]
     pub os: String,
+
+    /// Shape to find an image for [default: SHAPE in .env, else VM.Standard.A1.Flex].
+    #[arg(long, env = "SHAPE", value_name = "NAME")]
+    pub shape: Option<String>,
 
     /// Compartment to look in [default: COMPARTMENT_ID, else the tenancy].
     #[arg(long, value_name = "OCID")]
