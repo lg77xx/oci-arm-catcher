@@ -8,6 +8,7 @@ use oci_arm_catcher_core::{DEFAULT_PROFILE, Profile};
 
 use crate::args::{Args, Command, CommonArgs, DiscoverArgs, LaunchArgs};
 use crate::exit::UsageError;
+use crate::notify::Notifier;
 use crate::settings::{self, EnvFile};
 use crate::ui::{self, Console};
 use crate::update::UpdateCheck;
@@ -107,28 +108,48 @@ fn catch(
     // A hunt can run for days; say it now rather than when it ends.
     update.report(Duration::from_millis(1500));
 
+    let notifier = Notifier::from_env(env_file);
     match catcher::run(&client, &plan, &mut Console::new()) {
         Ok(instance) => {
             let message = format!("SUCCESS! Instance created: {}", instance.id);
             println!("\n{}", ui::green(&format!("✓ {message}")));
-            if let Some(state) = &instance.lifecycle_state {
-                println!("State: {state}");
-            }
-            println!(
-                "Console: https://cloud.oracle.com/compute/instances/{}?region={}",
+            let state = instance.lifecycle_state.as_deref().unwrap_or("unknown");
+            println!("State: {state}");
+            let console = format!(
+                "https://cloud.oracle.com/compute/instances/{}?region={}",
                 instance.id,
                 client.region()
             );
+            println!("Console: {console}");
             ui::notify(&message);
+            if let Some(notifier) = &notifier {
+                let text = format!(
+                    "{} ({state})\n{}\n{console}",
+                    d.display_name, d.shape
+                );
+                report_send(notifier.send("Oracle instance created", &text));
+            }
             Ok(())
         }
         Err(error) => {
             ui::notify(&format!("Stopped: {error}"));
+            if let Some(notifier) = &notifier {
+                let text = format!("{}\n{}", d.shape, error);
+                report_send(notifier.send("Hunt stopped", &text));
+            }
             Err(match hint_for(&error) {
                 Some(hint) => anyhow::anyhow!("{error}\n\nhint: {hint}"),
                 None => error.into(),
             })
         }
+    }
+}
+
+/// A webhook that fails must not fail the hunt — the instance may already exist.
+fn report_send(result: Result<(), String>) {
+    match result {
+        Ok(()) => println!("{}", ui::dim("Notification sent.")),
+        Err(e) => eprintln!("warning: webhook notification failed: {e}"),
     }
 }
 

@@ -24,6 +24,7 @@ fn stdout_failed(e: std::io::Error) -> ! {
 
 mod args;
 mod exit;
+mod notify;
 mod run;
 mod settings;
 mod ui;

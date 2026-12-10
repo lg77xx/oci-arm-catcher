@@ -240,6 +240,7 @@ a line in `.env`.
 | `RETRY_INTERVAL` | no | `300` | Seconds between attempts |
 | `BOOT_VOLUME_GB` | no | 50 (Oracle's default) | Boot volume size; the 200 GB Always Free block storage is shared by all boot and block volumes |
 | `MAX_ATTEMPTS` | no | unlimited | Give up after this many attempts |
+| `NOTIFY_URL` | no | — | Webhook POSTed when the hunt ends. Feishu/Lark bot URLs get Feishu's body shape; anything else gets `{"title","text"}` (ntfy, Bark, Slack, self-hosted). Also read as `NOTIFY_WEBHOOK`. Secrets in the URL are redacted from errors. |
 
 Credentials come from `~/.oci/config` (`--oci-config`, `--profile` to change).
 
@@ -326,6 +327,31 @@ Detach with `Ctrl-b` then `d`; come back with:
 ```bash
 tmux attach -t catcher
 ```
+
+### Getting told when it lands
+
+Add a webhook and the hunt pings you on success *and* on giving up — no need to
+keep a terminal open:
+
+```bash
+NOTIFY_URL="https://open.feishu.cn/open-apis/bot/v2/hook/xxxx"
+```
+
+| Service | URL |
+|---|---|
+| Feishu / Lark bot | `https://open.feishu.cn/open-apis/bot/v2/hook/...` |
+| ntfy | `https://ntfy.sh/your-topic` |
+| Bark | `https://api.day.app/your-key` |
+| Telegram | `https://api.telegram.org/bot<token>/sendMessage?chat_id=<id>` (see note) |
+| Self-hosted | any `https://` endpoint that accepts JSON |
+
+Feishu is recognized by its URL and gets the exact body a custom bot expects
+(`msg_type`/`content`), including the non-zero `code` it returns when it rejects
+you. Everything else receives `{"title": "...", "text": "..."}`. A failing
+webhook prints a warning and never fails the hunt.
+
+> Telegram needs `chat_id` and its body shape differs; use a relay or ntfy
+> instead, or open an issue.
 
 **nohup** — fire and forget, logs to a file:
 
