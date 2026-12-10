@@ -7,10 +7,10 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/deeplabua/oci-arm-catcher?style=flat&logo=github&label=Star)](https://github.com/deeplabua/oci-arm-catcher/stargazers)
 
-**Grab Oracle Cloud's free ARM capacity the moment it appears.** A single,
-dependency-free binary that retries `LaunchInstance` for the Always Free
-`VM.Standard.A1.Flex` shape until Oracle finally has capacity — then launches
-your instance and pings you.
+**Grab Oracle Cloud's free Always Free capacity the moment it appears.** A single,
+dependency-free binary that retries `LaunchInstance` for an Always Free shape
+(`VM.Standard.A1.Flex` or `VM.Standard.E2.1.Micro`) until Oracle finally has
+capacity — then launches your instance and pings you.
 
 Part of [DeepLab](https://deeplab.tools/products/oci-arm-catcher/) — small, sharp tools that run
 locally. Caught your instance? [oci-free-keeper](https://github.com/deeplabua/oci-free-keeper)
@@ -84,7 +84,7 @@ and devops folks who want a free always-on ARM box.
 
 ```
 loop:
-  LaunchInstance  shape=VM.Standard.A1.Flex ...
+  LaunchInstance  shape=<SHAPE> (shapeConfig only for Flex shapes) ...
   ├─ success              → print instance OCID + console link, notify, exit 0
   ├─ 4xx (request is bad) → print it, notify, stop (so you can fix config)
   │   auth failure / bad OCID / LimitExceeded
@@ -199,11 +199,14 @@ passed as flags. Precedence: flag > environment variable > `.env`.
 
 ```bash
 oci-arm-catcher discover
+# or for E2 micro (x86):
+# oci-arm-catcher discover --shape VM.Standard.E2.1.Micro
 ```
 
 It's **read-only** — it launches nothing, just prints your compartment,
-availability domain(s), public subnets and the latest ARM image, formatted as
-`.env` lines. Use `--os "Oracle Linux"` for a different image.
+availability domain(s), public subnets and the latest matching image, formatted as
+`.env` lines. Defaults to A1.Flex; use `--shape VM.Standard.E2.1.Micro` for x86
+micro (and remember E2 is limited to one AD in multi-AD regions).
 
 ### Finding values manually
 
@@ -220,15 +223,16 @@ a line in `.env`.
 
 | Variable | Required | Default | Notes |
 |---|---|---|---|
+| `SHAPE` | no | `VM.Standard.A1.Flex` | Target shape. Use `VM.Standard.E2.1.Micro` for x86 micro (fixed 1/8 OCPU, 1 GB). |
 | `COMPARTMENT_ID` | yes | — | Compartment / tenancy OCID |
 | `AVAILABILITY_DOMAIN` | yes\* | — | Single AD |
-| `AVAILABILITY_DOMAINS` | yes\* | — | Comma-separated ADs to **rotate** across; overrides the single one |
+| `AVAILABILITY_DOMAINS` | yes\* | — | Comma-separated ADs to rotate across; overrides the single one. Do **not** use for E2.1.Micro in multi-AD regions (E2 is limited to one AD). |
 | `SUBNET_ID` | yes | — | Public subnet OCID |
-| `IMAGE_ID` | yes | — | ARM image OCID |
+| `IMAGE_ID` | yes | — | Image OCID matching shape architecture (x86_64 for E2.1.Micro, aarch64 for A1.Flex) |
 | `SSH_KEY_FILE` | yes | — | Path to your `.pub` key |
-| `OCPUS` | yes | — | Always Free max is 2 total (was 4 before 15 Jun 2026) |
-| `MEMORY_GB` | yes | — | Always Free max is 12 total (was 24 before 15 Jun 2026) |
-| `DISPLAY_NAME` | no | `arm-free-1` | Instance name in the console |
+| `OCPUS` | Flex only | — | A1.Flex only. Always Free max is 2 total (was 4 before 15 Jun 2026) |
+| `MEMORY_GB` | Flex only | — | A1.Flex only. Always Free max is 12 total (was 24 before 15 Jun 2026) |
+| `DISPLAY_NAME` | no | `arm-free-1` / `e2-micro-1` | Instance name in the console |
 | `RETRY_INTERVAL` | no | `300` | Seconds between attempts |
 | `BOOT_VOLUME_GB` | no | 50 (Oracle's default) | Boot volume size; the 200 GB Always Free block storage is shared by all boot and block volumes |
 | `MAX_ATTEMPTS` | no | unlimited | Give up after this many attempts |
@@ -360,13 +364,14 @@ or mismatched OCID — check that `COMPARTMENT_ID`, `SUBNET_ID` and `IMAGE_ID`
 all belong to the **same region** as your profile.
 
 **`LimitExceeded`**
-You've hit your Always Free allowance — **2 OCPU / 12 GB total** since 15 June
-2026 (it was 4 OCPU / 24 GB before). Delete or shrink existing A1 instances, or
-lower `OCPUS` / `MEMORY_GB`. Not a capacity error, so the catcher stops.
+You've hit the free-tier allowance for that shape. For A1.Flex: **2 OCPU / 12 GB
+total** (since 15 Jun 2026). For E2.1.Micro: **2 instances**. Delete/shrink
+existing instances or lower `OCPUS` / `MEMORY_GB` (A1 only). Not a capacity error,
+so the catcher stops.
 
 **The image won't boot / wrong architecture**
-`IMAGE_ID` must be an **aarch64 / ARM** image; x86 images won't launch on
-`A1.Flex`. `discover` only lists ARM images.
+`IMAGE_ID` must match the shape: **x86_64** for `VM.Standard.E2.1.Micro`,
+**aarch64 (ARM)** for `VM.Standard.A1.Flex`. Use `discover --shape <SHAPE>`.
 
 **Notifications don't show up**
 They're best-effort; the terminal output is always there. On Linux they need a
