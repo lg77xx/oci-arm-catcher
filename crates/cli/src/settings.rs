@@ -241,6 +241,26 @@ fn read_public_key(path: &Path) -> Result<String> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn count_defaults_to_one_and_reads_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = env_with_key(dir.path());
+        assert_eq!(plan(&LaunchArgs::default(), &file).unwrap().count, 1);
+
+        let mut file = file;
+        file.insert("COUNT".into(), "2".into());
+        assert_eq!(plan(&LaunchArgs::default(), &file).unwrap().count, 2);
+    }
+
+    #[test]
+    fn count_zero_is_a_usage_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut file = env_with_key(dir.path());
+        file.insert("COUNT".into(), "0".into());
+        let err = plan(&LaunchArgs::default(), &file).unwrap_err();
+        assert!(err.to_string().contains("COUNT"), "{err}");
+    }
+
     fn env_with_key(dir: &Path) -> EnvFile {
         let key = dir.join("id.pub");
         std::fs::write(&key, "ssh-ed25519 AAAA test\n").unwrap();
@@ -390,30 +410,5 @@ MEMORY_GB=12
         let err = plan(&LaunchArgs::default(), &file).unwrap_err();
         let msg = err.to_string();
         assert!(msg.contains("single AVAILABILITY_DOMAIN"), "{msg}");
-    }
-}
-
-#[cfg(test)]
-mod count_tests {
-    use super::*;
-
-    #[test]
-    fn count_defaults_to_one_and_reads_the_file() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = env_with_key(dir.path());
-        assert_eq!(plan(&LaunchArgs::default(), &file).unwrap().count, 1);
-
-        let mut file = file;
-        file.insert("COUNT".into(), "2".into());
-        assert_eq!(plan(&LaunchArgs::default(), &file).unwrap().count, 2);
-    }
-
-    #[test]
-    fn count_zero_is_a_usage_error() {
-        let dir = tempfile::tempdir().unwrap();
-        let mut file = env_with_key(dir.path());
-        file.insert("COUNT".into(), "0".into());
-        let err = plan(&LaunchArgs::default(), &file).unwrap_err();
-        assert!(err.to_string().contains("COUNT"), "{err}");
     }
 }
