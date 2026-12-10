@@ -426,7 +426,10 @@ mod tests {
         let calls = launcher.calls.borrow();
         let names: Vec<_> = calls.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(names, ["d", "d", "d-2", "d-2"]);
-        assert_ne!(calls[1].token, calls[2].token, "a fresh token for the second instance");
+        assert_ne!(
+            calls[1].token, calls[2].token,
+            "a fresh token for the second instance"
+        );
         // Polite wait after the first success, before asking for the second.
         assert_eq!(env.sleeps.len(), 3);
     }
@@ -445,7 +448,11 @@ mod tests {
 
     #[test]
     fn limit_exceeded_before_any_success_is_still_an_error() {
-        let launcher = FakeLauncher::new(vec![Err(api(400, "LimitExceeded", "standard-a1-core-count"))]);
+        let launcher = FakeLauncher::new(vec![Err(api(
+            400,
+            "LimitExceeded",
+            "standard-a1-core-count",
+        ))]);
         let mut p = plan(&["AD-1"]);
         p.count = 2;
         assert!(run(&launcher, &p, &mut FakeEnv::default()).is_err());

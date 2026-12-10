@@ -38,6 +38,8 @@ jobs:
   rust-build:
     name: build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # macOS runners have been queueing for 15+ min and hitting the default 6h timeout.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
