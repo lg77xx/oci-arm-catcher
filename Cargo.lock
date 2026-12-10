@@ -886,6 +886,7 @@ dependencies = [
  "notify-rust",
  "oci-arm-catcher-core",
  "serde",
+ "serde_json",
  "tempfile",
  "ureq",
 ]
