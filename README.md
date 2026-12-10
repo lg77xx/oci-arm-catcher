@@ -1,9 +1,6 @@
-<p align="center"><img src=".github/oci-arm-catcher-256.png" width="128" height="128" alt="oci-arm-catcher icon"></p>
-
 # oci-free-catcher
 
 [![CI](https://img.shields.io/github/actions/workflow/status/lg77xx/oci-free-catcher/ci.yml?branch=main&logo=github&label=CI)](https://github.com/lg77xx/oci-free-catcher/actions/workflows/ci.yml)
-[![crates.io](https://img.shields.io/crates/v/oci-arm-catcher?label=crates.io&color=e37933)](https://crates.io/crates/oci-arm-catcher)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/lg77xx/oci-free-catcher?style=flat&logo=github&label=Star)](https://github.com/lg77xx/oci-free-catcher/stargazers)
 
