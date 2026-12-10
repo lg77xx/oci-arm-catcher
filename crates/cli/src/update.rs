@@ -144,18 +144,9 @@ fn current_exe() -> PathBuf {
         .unwrap_or_default()
 }
 
-/// How to upgrade, guessed from where the binary lives.
-fn upgrade_command(exe: &Path) -> String {
-    let path = exe.to_string_lossy();
-    if path.contains("/Cellar/") || path.contains("/homebrew/") || path.contains("/linuxbrew/") {
-        "brew upgrade deeplabua/tap/oci-arm-catcher".to_owned()
-    } else if path.contains("/.cargo/bin/") {
-        "cargo install oci-arm-catcher".to_owned()
-    } else if cfg!(windows) {
-        "powershell -c \"irm https://github.com/lg77xx/oci-free-catcher/releases/latest/download/oci-arm-catcher-installer.ps1 | iex\"   (or: cargo install oci-arm-catcher)".to_owned()
-    } else {
-        "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/lg77xx/oci-free-catcher/releases/latest/download/oci-arm-catcher-installer.sh | sh   (or: cargo install oci-arm-catcher)".to_owned()
-    }
+/// How to upgrade. This fork ships GitHub Release tarballs (no tap / no crates.io publish).
+fn upgrade_command(_exe: &Path) -> String {
+    format!("{RELEASES_URL}/latest")
 }
 
 #[cfg(test)]
@@ -185,13 +176,9 @@ mod tests {
     }
 
     #[test]
-    fn suggests_brew_for_homebrew_installs() {
-        let brew = upgrade_command(Path::new(
-            "/opt/homebrew/Cellar/oci-arm-catcher/0.1.2/bin/oci-arm-catcher",
-        ));
-        assert_eq!(brew, "brew upgrade deeplabua/tap/oci-arm-catcher");
-        let other = upgrade_command(Path::new("/home/me/.cargo/bin/oci-arm-catcher"));
-        assert!(other.contains("cargo install oci-arm-catcher"), "{other}");
+    fn suggests_releases_page() {
+        let hint = upgrade_command(Path::new("/home/me/.cargo/bin/oci-arm-catcher"));
+        assert!(hint.contains("/releases/latest"), "{hint}");
     }
 }
 

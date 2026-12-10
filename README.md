@@ -111,42 +111,24 @@ was lost, OCI hands back that instance instead of creating a second one.
 
 ## Install
 
-One self-contained binary for macOS, Linux and Windows. It talks to the OCI API
-directly — **no OCI CLI and no Python needed**. Pick one:
+One self-contained binary. It talks to the OCI API directly — **no OCI CLI and no
+Python needed**.
 
-**macOS / Linux — Homebrew**
-
-```bash
-brew install deeplabua/tap/oci-arm-catcher
-```
-
-**macOS / Linux — installer script**
+**Linux (aarch64, static musl — works on Oracle A1 Ubuntu)** — grab from this fork's Releases:
 
 ```bash
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/lg77xx/oci-free-catcher/releases/latest/download/oci-arm-catcher-installer.sh | sh
+TAG=v0.1.13
+curl -L -o oci-arm-catcher.tar.gz \
+  "https://github.com/lg77xx/oci-free-catcher/releases/download/${TAG}/oci-arm-catcher-${TAG}-aarch64-unknown-linux-musl.tar.gz"
+tar xzf oci-arm-catcher.tar.gz
+cd "oci-arm-catcher-${TAG}-aarch64-unknown-linux-musl"
+chmod +x oci-arm-catcher
 ```
 
-**Windows — PowerShell**
+Or pick a build from [Releases](https://github.com/lg77xx/oci-free-catcher/releases).
 
-```powershell
-powershell -c "irm https://github.com/lg77xx/oci-free-catcher/releases/latest/download/oci-arm-catcher-installer.ps1 | iex"
-```
-
-**Any platform — from source** (needs [Rust](https://rustup.rs))
-
-```bash
-cargo install oci-arm-catcher
-```
-
-Or download an archive for your platform from
-[Releases](https://github.com/lg77xx/oci-free-catcher/releases).
-
-**Updating.** Run the same install command again, or
-`brew upgrade deeplabua/tap/oci-arm-catcher`. You don't have to watch for
-releases: at most once a day the binary asks GitHub for the latest version and,
-if there is a newer one, prints a short notice (on stderr, so
-`discover > .env` stays clean). It's off in CI and when stderr isn't a
-terminal; set `OCI_ARM_CATCHER_NO_UPDATE_CHECK=1` to turn it off entirely.
+> Want the original A1-only upstream builds (macOS / Linux / Windows / Homebrew)?
+> See upstream [deeplabua/oci-arm-catcher](https://github.com/deeplabua/oci-arm-catcher/releases).
 
 ## Prerequisites
 
@@ -439,7 +421,7 @@ Compute/Identity calls and the retry loop) and `crates/cli` (the `oci-arm-catche
 binary). Reading `~/.oci/config`, request signing and the HTTP client live in
 [oci-request-signer](https://github.com/deeplabua/oci-request-signer)
 ([crates.io](https://crates.io/crates/oci-request-signer)), shared with the other
-DeepLab OCI tools. `OCI_ARM_CATCHER_ENDPOINT=http://127.0.0.1:8799` points the binary
+OCI tools by the original author. `OCI_ARM_CATCHER_ENDPOINT=http://127.0.0.1:8799` points the binary
 at a local mock (`assets/demo/mock-oci.py`) instead of Oracle.
 
 ```bash
