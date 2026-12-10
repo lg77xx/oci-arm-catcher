@@ -127,8 +127,9 @@ chmod +x oci-arm-catcher
 
 Or pick a build from [Releases](https://github.com/lg77xx/oci-free-catcher/releases).
 
-> Want the original A1-only upstream builds (macOS / Linux / Windows / Homebrew)?
-> See upstream [deeplabua/oci-arm-catcher](https://github.com/deeplabua/oci-arm-catcher/releases).
+Other platforms: build from source with `cargo build --release` (Rust 1.92+). The
+upstream builds at [deeplabua/oci-arm-catcher](https://github.com/deeplabua/oci-arm-catcher/releases)
+do **not** include this fork's additions (E2.1.Micro, `COUNT`, webhook notifications).
 
 ## Prerequisites
 
