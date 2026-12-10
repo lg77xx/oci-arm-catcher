@@ -1,4 +1,5 @@
-//! `oci-arm-catcher` — grab Oracle Cloud Always Free capacity the moment it appears.
+//! `oci-free-catcher` — grab Oracle Cloud Always Free capacity the moment it appears.
+//! Forked from `oci-arm-catcher` (deeplabua); binary name unchanged.
 
 /// `println!` that exits quietly when stdout is a closed pipe (`… | head -1`),
 /// the way `cat` and `grep` do, instead of panicking. Declared before the modules so it

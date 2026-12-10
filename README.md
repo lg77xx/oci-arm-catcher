@@ -1,19 +1,23 @@
 <p align="center"><img src=".github/oci-arm-catcher-256.png" width="128" height="128" alt="oci-arm-catcher icon"></p>
 
-# oci-arm-catcher
+# oci-free-catcher
 
-[![CI](https://img.shields.io/github/actions/workflow/status/deeplabua/oci-arm-catcher/ci.yml?branch=main&logo=github&label=CI)](https://github.com/deeplabua/oci-arm-catcher/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/lg77xx/oci-free-catcher/ci.yml?branch=main&logo=github&label=CI)](https://github.com/lg77xx/oci-free-catcher/actions/workflows/ci.yml)
 [![crates.io](https://img.shields.io/crates/v/oci-arm-catcher?label=crates.io&color=e37933)](https://crates.io/crates/oci-arm-catcher)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/deeplabua/oci-arm-catcher?style=flat&logo=github&label=Star)](https://github.com/deeplabua/oci-arm-catcher/stargazers)
+[![Stars](https://img.shields.io/github/stars/lg77xx/oci-free-catcher?style=flat&logo=github&label=Star)](https://github.com/lg77xx/oci-free-catcher/stargazers)
 
 **Grab Oracle Cloud's free Always Free capacity the moment it appears.** A single,
 dependency-free binary that retries `LaunchInstance` for an Always Free shape
 (`VM.Standard.A1.Flex` or `VM.Standard.E2.1.Micro`) until Oracle finally has
 capacity — then launches your instance and pings you.
 
-Part of [DeepLab](https://deeplab.tools/products/oci-arm-catcher/) — small, sharp tools that run
-locally. Caught your instance? [oci-free-keeper](https://github.com/deeplabua/oci-free-keeper)
+Forked from [deeplabua/oci-arm-catcher](https://github.com/deeplabua/oci-arm-catcher)
+(MIT licence, original copyright retained). This fork adds support for fixed
+shapes (`VM.Standard.E2.1.Micro`) alongside the original A1.Flex target, and
+keeps the binary name `oci-arm-catcher` for compatibility.
+
+Caught your instance? [oci-free-keeper](https://github.com/deeplabua/oci-free-keeper)
 tells you how close it is to being reclaimed as idle, and
 [oci-free-audit](https://github.com/deeplabua/oci-free-audit) checks that it — and the rest of your
 tenancy — stays free.
@@ -117,13 +121,13 @@ brew install deeplabua/tap/oci-arm-catcher
 **macOS / Linux — installer script**
 
 ```bash
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/deeplabua/oci-arm-catcher/releases/latest/download/oci-arm-catcher-installer.sh | sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/lg77xx/oci-free-catcher/releases/latest/download/oci-arm-catcher-installer.sh | sh
 ```
 
 **Windows — PowerShell**
 
 ```powershell
-powershell -c "irm https://github.com/deeplabua/oci-arm-catcher/releases/latest/download/oci-arm-catcher-installer.ps1 | iex"
+powershell -c "irm https://github.com/lg77xx/oci-free-catcher/releases/latest/download/oci-arm-catcher-installer.ps1 | iex"
 ```
 
 **Any platform — from source** (needs [Rust](https://rustup.rs))
@@ -133,7 +137,7 @@ cargo install oci-arm-catcher
 ```
 
 Or download an archive for your platform from
-[Releases](https://github.com/deeplabua/oci-arm-catcher/releases).
+[Releases](https://github.com/lg77xx/oci-free-catcher/releases).
 
 **Updating.** Run the same install command again, or
 `brew upgrade deeplabua/tap/oci-arm-catcher`. You don't have to watch for
@@ -423,15 +427,17 @@ limits. Provided as-is under the MIT License.
 ## Contributing
 
 Issues and PRs welcome — especially: more OS/notification backends, smarter
-backoff, and region/AD presets. Development happens in a private repository;
-accepted PRs are applied there and show up here in the next release commit.
+backoff, and region/AD presets.
+
+For the original A1-only version, see upstream
+[deeplabua/oci-arm-catcher](https://github.com/deeplabua/oci-arm-catcher).
 
 ## Support
 
-If `oci-arm-catcher` caught you a free server, two things help a lot:
+If this caught you a free server:
 
-- ⭐ **[Star the repo](https://github.com/deeplabua/oci-arm-catcher)** — it's how other people fighting "Out of host capacity" find it.
-- ☕ **[Buy me a coffee](https://send.monobank.ua/jar/4Hq7auheaa)** — if it saved you some time and you feel like it.
+- ⭐ **[Star the repo](https://github.com/lg77xx/oci-free-catcher)** — it helps other people fighting "Out of host capacity" find it.
+- ☕ Consider supporting the original author at [deeplab.tools](https://deeplab.tools).
 
 Both are completely optional. The tool is free and always will be.
 

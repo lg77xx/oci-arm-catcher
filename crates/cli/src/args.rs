@@ -7,10 +7,11 @@ use std::path::PathBuf;
 
 use clap::{Args as ClapArgs, Parser, Subcommand};
 
-/// Grab Oracle Cloud Always Free capacity the moment it appears.
+/// oci-free-catcher: grab Oracle Cloud Always Free capacity the moment it appears.
 ///
 /// Retries LaunchInstance until OCI stops answering "Out of host capacity", then launches your
 /// instance and notifies you. Supports A1.Flex (ARM) and E2.1.Micro (x86). No OCI CLI, no Python.
+/// Forked from oci-arm-catcher (deeplabua).
 #[derive(Debug, Parser)]
 #[command(name = "oci-arm-catcher", version)]
 pub struct Args {

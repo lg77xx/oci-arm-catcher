@@ -12,8 +12,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::ui;
 
-const LATEST_URL: &str = "https://api.github.com/repos/deeplabua/oci-arm-catcher/releases/latest";
-const RELEASES_URL: &str = "https://github.com/deeplabua/oci-arm-catcher/releases/latest";
+const LATEST_URL: &str = "https://api.github.com/repos/lg77xx/oci-free-catcher/releases/latest";
+const RELEASES_URL: &str = "https://github.com/lg77xx/oci-free-catcher/releases/latest";
 const OPT_OUT_VAR: &str = "OCI_ARM_CATCHER_NO_UPDATE_CHECK";
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -152,9 +152,9 @@ fn upgrade_command(exe: &Path) -> String {
     } else if path.contains("/.cargo/bin/") {
         "cargo install oci-arm-catcher".to_owned()
     } else if cfg!(windows) {
-        "powershell -c \"irm https://github.com/deeplabua/oci-arm-catcher/releases/latest/download/oci-arm-catcher-installer.ps1 | iex\"   (or: cargo install oci-arm-catcher)".to_owned()
+        "powershell -c \"irm https://github.com/lg77xx/oci-free-catcher/releases/latest/download/oci-arm-catcher-installer.ps1 | iex\"   (or: cargo install oci-arm-catcher)".to_owned()
     } else {
-        "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/deeplabua/oci-arm-catcher/releases/latest/download/oci-arm-catcher-installer.sh | sh   (or: cargo install oci-arm-catcher)".to_owned()
+        "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/lg77xx/oci-free-catcher/releases/latest/download/oci-arm-catcher-installer.sh | sh   (or: cargo install oci-arm-catcher)".to_owned()
     }
 }
 
