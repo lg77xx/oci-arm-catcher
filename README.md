@@ -250,6 +250,24 @@ Credentials come from `~/.oci/config` (`--oci-config`, `--profile` to change).
 single `AVAILABILITY_DOMAIN` (the one marked "Always Free Eligible" in the
 OCI console).
 
+> **Which AD for E2.1.Micro?** Don't guess — a wrong AD looks like endless
+> `Out of host capacity`. Ask Gemini/Claude: *"Which availability domain is
+> Always Free Eligible for VM.Standard.E2.1.Micro in `<your-region>`?"* Or check
+> the OCI console (create-instance page → Placement shows the eligible AD).
+> You can also list AD names (the 4-char prefix is tenant-specific):
+>
+> ```bash
+> oci iam availability-domain list --region <your-region> --all
+> ```
+>
+> Examples (single-AD regions — only AD-1 exists):
+> - US West (San Jose) `us-sanjose-1` → `<prefix>:US-SANJOSE-1-AD-1` (e.g. `Uocm:US-SANJOSE-1-AD-1`)
+> - South Korea North (Chuncheon) `ap-chuncheon-1` → `<prefix>:AP-CHUNCHEON-1-AD-1`
+>
+> Multi-AD regions (Ashburn/Phoenix/Frankfurt etc.) have 3 ADs, but E2.1.Micro
+> is typically eligible in only one of them — confirm the "Always Free Eligible"
+> one before running.
+
 ### Multi-AD rotation
 
 Regions like Ashburn, Phoenix, and Frankfurt have three Availability Domains,
