@@ -117,7 +117,7 @@ Python needed**.
 **Linux (aarch64, static musl — works on Oracle A1 Ubuntu)** — grab from this fork's Releases:
 
 ```bash
-TAG=v0.1.13
+TAG=v0.2.0
 curl -L -o oci-arm-catcher.tar.gz \
   "https://github.com/lg77xx/oci-free-catcher/releases/download/${TAG}/oci-arm-catcher-${TAG}-aarch64-unknown-linux-musl.tar.gz"
 tar xzf oci-arm-catcher.tar.gz

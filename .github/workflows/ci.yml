@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, run_on_arm]
   pull_request:
   workflow_dispatch:
 
@@ -41,8 +41,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS dropped: its runners queue for 15+ min and this fork only ships linux-arm64.
-        os: [ubuntu-latest, windows-latest]
+        # run_on_arm line: Linux only, to match the single release target.
+        os: [ubuntu-latest]
     steps:
       - uses: actions/checkout@v4
 
