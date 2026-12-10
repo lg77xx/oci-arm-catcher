@@ -276,7 +276,12 @@ mod tests {
 
     #[test]
     fn non_positive_ocpus_or_memory_is_rejected() {
-        for (key, value) in [("OCPUS", "0"), ("OCPUS", "-1"), ("MEMORY_GB", "0"), ("MEMORY_GB", "-5")] {
+        for (key, value) in [
+            ("OCPUS", "0"),
+            ("OCPUS", "-1"),
+            ("MEMORY_GB", "0"),
+            ("MEMORY_GB", "-5"),
+        ] {
             let dir = tempfile::tempdir().unwrap();
             let mut file = env_with_key(dir.path());
             file.insert(key.into(), value.into());

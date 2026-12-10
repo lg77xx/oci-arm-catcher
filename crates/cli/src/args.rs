@@ -196,8 +196,9 @@ mod tests {
         let launch = after.or(&args.launch);
         assert_eq!((launch.ocpus, launch.memory_gb), (Some(2.0), Some(12.0)));
         // After `run` wins.
-        let args = Args::try_parse_from(["oci-free-catcher", "--ocpus", "2", "run", "--ocpus", "4"])
-            .unwrap();
+        let args =
+            Args::try_parse_from(["oci-free-catcher", "--ocpus", "2", "run", "--ocpus", "4"])
+                .unwrap();
         let Some(Command::Run(after)) = &args.command else {
             panic!("{args:?}")
         };

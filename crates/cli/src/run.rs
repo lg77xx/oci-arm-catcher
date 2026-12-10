@@ -126,8 +126,11 @@ fn catch(
                 );
                 println!("Console: {console}");
                 let name = instance.display_name.as_deref().unwrap_or("unnamed");
-                lines.push(format!("{name}: {} ({state})
-{console}", instance.id));
+                lines.push(format!(
+                    "{name}: {} ({state})
+{console}",
+                    instance.id
+                ));
             }
             let message = if instances.len() == 1 {
                 format!("SUCCESS! Instance created: {}", instances[0].id)
