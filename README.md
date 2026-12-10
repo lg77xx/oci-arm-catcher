@@ -245,7 +245,10 @@ a line in `.env`.
 Credentials come from `~/.oci/config` (`--oci-config`, `--profile` to change).
 
 \* Set **either** `AVAILABILITY_DOMAIN` (one AD) **or** `AVAILABILITY_DOMAINS`
-(rotation). If both are set, the rotating list wins.
+(rotation). If both are set, the rotating list wins. For fixed shapes
+(E2.1.Micro) rotation is disabled: they are limited to one AD, so pass a
+single `AVAILABILITY_DOMAIN` (the one marked "Always Free Eligible" in the
+OCI console).
 
 ### Multi-AD rotation
 

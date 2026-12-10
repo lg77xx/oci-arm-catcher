@@ -162,7 +162,8 @@ pub fn plan(args: &LaunchArgs, file: &EnvFile) -> Result<Plan> {
         }
     }
     // OCPUS/MEMORY_GB only matter for flexible shapes. Fixed shapes (e.g. E2.1.Micro)
-    // must not carry a shapeConfig in the launch request.
+    // must not carry a shapeConfig in the launch request. E2.1.Micro is also limited to a
+    // single availability domain in multi-AD regions, so reject a rotating list for fixed shapes.
     if is_flex(&shape) {
         for (name, set) in [
             ("OCPUS", ocpus.is_some()),
@@ -172,6 +173,12 @@ pub fn plan(args: &LaunchArgs, file: &EnvFile) -> Result<Plan> {
                 missing.push(name);
             }
         }
+    } else if availability_domains.len() > 1 {
+        bail!(UsageError::new(format!(
+            "{shape} is a fixed shape and is limited to one availability domain. \
+             Set a single AVAILABILITY_DOMAIN (the AD marked \"Always Free Eligible\" in the \
+             OCI console), not AVAILABILITY_DOMAINS."
+        )));
     }
     if !missing.is_empty() {
         bail!(UsageError::new(format!(
@@ -365,5 +372,18 @@ MEMORY_GB=12
                 .to_string()
                 .contains(".pub")
         );
+    }
+
+    #[test]
+    fn fixed_shape_rejects_multiple_availability_domains() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut file = env_with_key(dir.path());
+        file.remove("OCPUS");
+        file.remove("MEMORY_GB");
+        file.insert("SHAPE".into(), "VM.Standard.E2.1.Micro".into());
+        file.insert("AVAILABILITY_DOMAINS".into(), "ad-1,ad-2,ad-3".into());
+        let err = plan(&LaunchArgs::default(), &file).unwrap_err();
+        let msg = err.to_string();
+        assert!(msg.contains("single AVAILABILITY_DOMAIN"), "{msg}");
     }
 }
