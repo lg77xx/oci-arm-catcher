@@ -3,7 +3,7 @@
 //! Runs on a background thread so it never slows a command down: the result is waited for
 //! briefly, and silently dropped if GitHub is slow or unreachable. The answer is cached for a
 //! day, so most runs make no request at all. Off in CI, without a terminal, or with
-//! `OCI_ARM_CATCHER_NO_UPDATE_CHECK` set.
+//! `OCI_FREE_CATCHER_NO_UPDATE_CHECK` (or legacy `OCI_ARM_CATCHER_NO_UPDATE_CHECK`) set.
 
 use std::io::IsTerminal as _;
 use std::path::{Path, PathBuf};
@@ -14,7 +14,9 @@ use crate::ui;
 
 const LATEST_URL: &str = "https://api.github.com/repos/lg77xx/oci-free-catcher/releases/latest";
 const RELEASES_URL: &str = "https://github.com/lg77xx/oci-free-catcher/releases/latest";
-const OPT_OUT_VAR: &str = "OCI_ARM_CATCHER_NO_UPDATE_CHECK";
+const OPT_OUT_VAR: &str = "OCI_FREE_CATCHER_NO_UPDATE_CHECK";
+/// The name before the 0.3.0 rename; still honoured.
+const OPT_OUT_VAR_LEGACY: &str = "OCI_ARM_CATCHER_NO_UPDATE_CHECK";
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -48,7 +50,7 @@ impl UpdateCheck {
             eprintln!(
                 "\n{}\n  Update: {}\n  {}\n  {}\n",
                 ui::yellow(&format!(
-                    "A new version of oci-arm-catcher is available: {CURRENT} → {latest}"
+                    "A new version of oci-free-catcher is available: {CURRENT} → {latest}"
                 )),
                 ui::green(&upgrade_command(&current_exe())),
                 ui::dim(&format!("Release notes: {RELEASES_URL}")),
@@ -60,7 +62,7 @@ impl UpdateCheck {
 
 fn enabled() -> bool {
     let set = |var: &str| std::env::var_os(var).is_some_and(|v| !v.is_empty());
-    std::io::stderr().is_terminal() && !set(OPT_OUT_VAR) && !set("CI")
+    std::io::stderr().is_terminal() && !set(OPT_OUT_VAR) && !set(OPT_OUT_VAR_LEGACY) && !set("CI")
 }
 
 /// The latest released version: from the cache if it is fresh, else from GitHub.
@@ -93,7 +95,7 @@ fn fetch_latest() -> Option<String> {
     }
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(5)))
-        .user_agent(concat!("oci-arm-catcher/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("oci-free-catcher/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
     let release: Release = agent
@@ -108,7 +110,7 @@ fn fetch_latest() -> Option<String> {
 }
 
 fn cache_file() -> Option<PathBuf> {
-    dirs::cache_dir().map(|dir| dir.join("oci-arm-catcher").join("latest-version"))
+    dirs::cache_dir().map(|dir| dir.join("oci-free-catcher").join("latest-version"))
 }
 
 fn unix_now() -> u64 {
@@ -177,14 +179,14 @@ mod tests {
 
     #[test]
     fn suggests_releases_page() {
-        let hint = upgrade_command(Path::new("/home/me/.cargo/bin/oci-arm-catcher"));
+        let hint = upgrade_command(Path::new("/home/me/.cargo/bin/oci-free-catcher"));
         assert!(hint.contains("/releases/latest"), "{hint}");
     }
 }
 
 #[cfg(test)]
 mod live {
-    /// Hits GitHub: `cargo test -p oci-arm-catcher -- --ignored`.
+    /// Hits GitHub: `cargo test -p oci-free-catcher -- --ignored`.
     #[test]
     #[ignore]
     fn fetches_the_latest_release() {

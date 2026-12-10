@@ -19,8 +19,8 @@ Sleep 1.5s
 Show
 
 Sleep 500ms
-Type "oci-arm-catcher check" Sleep 300ms Enter
+Type "oci-free-catcher check" Sleep 300ms Enter
 Sleep 2s
-Type "oci-arm-catcher" Sleep 300ms Enter
+Type "oci-free-catcher" Sleep 300ms Enter
 Sleep 12s
 Sleep 3s

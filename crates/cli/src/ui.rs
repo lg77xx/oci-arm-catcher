@@ -4,7 +4,7 @@ use std::io::{IsTerminal as _, Write as _};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-use oci_arm_catcher_core::{Environment, Event, RetryReason, catcher};
+use oci_free_catcher_core::{Environment, Event, RetryReason, catcher};
 
 /// Prints progress, counts down between attempts, and notifies on the way out.
 pub struct Console {
@@ -61,7 +61,11 @@ impl Environment for Console {
                 );
             }
             Event::Waiting { wait } => {
-                println!("  {}", dim(&format!("next one in {}s", wait.as_secs())));
+                // The interactive countdown in `sleep` already shows the wait; a line here
+                // would only be cleared by it. Non-interactive (nohup, cron) needs the marker.
+                if !self.interactive {
+                    println!("  {}", dim(&format!("next one in {}s", wait.as_secs())));
+                }
             }
         }
     }
@@ -127,7 +131,7 @@ pub fn green(text: &str) -> String {
 /// Best-effort desktop notification; the terminal output is the record.
 pub fn notify(message: &str) {
     let _ = notify_rust::Notification::new()
-        .summary("oci-arm-catcher")
+        .summary("oci-free-catcher")
         .body(message)
         .show();
 }

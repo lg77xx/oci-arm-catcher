@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A tiny stand-in for the OCI API, for recording the demo GIFs.
 
-Answers the calls oci-arm-catcher makes. LaunchInstance fails with
+Answers the calls oci-free-catcher makes. LaunchInstance fails with
 "Out of host capacity" MOCK_FAILS times (default 2), then succeeds.
 It does not check signatures. Not for anything but demos.
 

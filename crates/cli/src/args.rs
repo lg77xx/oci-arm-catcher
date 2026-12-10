@@ -13,7 +13,7 @@ use clap::{Args as ClapArgs, Parser, Subcommand};
 /// instance and notifies you. Supports A1.Flex (ARM) and E2.1.Micro (x86). No OCI CLI, no Python.
 /// Forked from oci-arm-catcher (deeplabua).
 #[derive(Debug, Parser)]
-#[command(name = "oci-arm-catcher", version)]
+#[command(name = "oci-free-catcher", version)]
 pub struct Args {
     #[command(subcommand)]
     pub command: Option<Command>,
@@ -39,7 +39,7 @@ pub enum Command {
 #[derive(Debug, Clone, ClapArgs)]
 pub struct CommonArgs {
     /// Settings file in KEY=value form [default: ./.env if present].
-    #[arg(long, global = true, env = "OCI_ARM_CATCHER_ENV", value_name = "FILE")]
+    #[arg(long, global = true, env = "OCI_FREE_CATCHER_ENV", value_name = "FILE")]
     pub env_file: Option<PathBuf>,
 
     /// OCI config file [default: ~/.oci/config].
@@ -58,7 +58,7 @@ pub struct CommonArgs {
 
 impl LaunchArgs {
     /// `run`'s options, each one not given after `run` taken from `before` — the options given
-    /// before the subcommand (`oci-arm-catcher --ocpus 2 run`).
+    /// before the subcommand (`oci-free-catcher --ocpus 2 run`).
     pub fn or(&self, before: &LaunchArgs) -> LaunchArgs {
         LaunchArgs {
             compartment_id: self
@@ -170,8 +170,8 @@ mod tests {
     #[test]
     fn global_options_go_before_or_after_the_subcommand() {
         for argv in [
-            ["oci-arm-catcher", "--profile", "OTHER", "check"],
-            ["oci-arm-catcher", "check", "--profile", "OTHER"],
+            ["oci-free-catcher", "--profile", "OTHER", "check"],
+            ["oci-free-catcher", "check", "--profile", "OTHER"],
         ] {
             let args = Args::try_parse_from(argv).unwrap();
             assert!(matches!(args.command, Some(Command::Check)));
@@ -182,7 +182,7 @@ mod tests {
     #[test]
     fn launch_options_before_run_are_kept() {
         let args = Args::try_parse_from([
-            "oci-arm-catcher",
+            "oci-free-catcher",
             "--ocpus",
             "2",
             "run",
@@ -196,7 +196,7 @@ mod tests {
         let launch = after.or(&args.launch);
         assert_eq!((launch.ocpus, launch.memory_gb), (Some(2.0), Some(12.0)));
         // After `run` wins.
-        let args = Args::try_parse_from(["oci-arm-catcher", "--ocpus", "2", "run", "--ocpus", "4"])
+        let args = Args::try_parse_from(["oci-free-catcher", "--ocpus", "2", "run", "--ocpus", "4"])
             .unwrap();
         let Some(Command::Run(after)) = &args.command else {
             panic!("{args:?}")

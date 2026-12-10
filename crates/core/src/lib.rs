@@ -1,4 +1,4 @@
-//! `oci-arm-catcher-core` — talks to the Oracle Cloud API directly (no OCI CLI, no Python)
+//! `oci-free-catcher-core` — talks to the Oracle Cloud API directly (no OCI CLI, no Python)
 //! and retries `LaunchInstance` until free Always Free capacity turns up.
 //!
 //! - [`client`]: the signed client ([`oci_request_signer`] underneath)

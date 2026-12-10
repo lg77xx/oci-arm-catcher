@@ -135,7 +135,7 @@ pub struct RegionSubscription {
     pub is_home_region: bool,
 }
 
-/// The OCI calls oci-arm-catcher makes, on top of the signed [`Client`].
+/// The OCI calls oci-free-catcher makes, on top of the signed [`Client`].
 pub trait Api {
     /// `LaunchInstance`. `retry_token` makes a retried request idempotent: OCI returns the
     /// instance from the first attempt instead of creating a second one.
@@ -164,6 +164,8 @@ pub trait Api {
 
 impl Api for Client {
     fn launch_instance(&self, details: &LaunchDetails, retry_token: &str) -> Result<Instance> {
+        // Note: upstream used the trailing slash here; OCI docs show /instances without it.
+        // Keeping as-is for now; verify on first real launch.
         self.post(
             "iaas",
             &format!("{API}/instances/"),

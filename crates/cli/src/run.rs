@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use anyhow::Result;
-use oci_arm_catcher_core::{A1_FLEX, Api as _, Client, Error, catcher, is_flex};
-use oci_arm_catcher_core::{DEFAULT_PROFILE, Profile};
+use oci_free_catcher_core::{A1_FLEX, Api as _, Client, Error, catcher, is_flex};
+use oci_free_catcher_core::{DEFAULT_PROFILE, Profile};
 
 use crate::args::{Args, Command, CommonArgs, DiscoverArgs, LaunchArgs};
 use crate::exit::UsageError;
@@ -37,7 +37,7 @@ fn client(common: &CommonArgs) -> Result<Client> {
             .ok_or_else(|| UsageError::new("cannot find your home directory; pass --oci-config"))?,
     };
     let profile = Profile::load(&path, &common.profile).map_err(usage_if_local)?;
-    oci_arm_catcher_core::connect(&profile).map_err(usage_if_local)
+    oci_free_catcher_core::connect(&profile).map_err(usage_if_local)
 }
 
 /// A broken config file or key is the user's to fix, like a bad flag.
@@ -61,7 +61,7 @@ fn catch(
     println!(
         "{}",
         ui::dim(&format!(
-            "=== oci-arm-catcher {} ===",
+            "=== oci-free-catcher {} ===",
             env!("CARGO_PKG_VERSION")
         ))
     );
@@ -125,7 +125,9 @@ fn catch(
                     ui::green(&format!("✓ {} is created ({state})", instance.id))
                 );
                 println!("Console: {console}");
-                lines.push(format!("{} ({state})\n{console}", instance.id));
+                let name = instance.display_name.as_deref().unwrap_or("unnamed");
+                lines.push(format!("{name}: {} ({state})
+{console}", instance.id));
             }
             let message = if instances.len() == 1 {
                 format!("SUCCESS! Instance created: {}", instances[0].id)
@@ -309,7 +311,7 @@ fn discover(args: &DiscoverArgs, common: &CommonArgs, env_file: &EnvFile) -> Res
     }
 
     for key in ["id_ed25519.pub", "id_rsa.pub"] {
-        let path = oci_arm_catcher_core::expand_home(&format!("~/.ssh/{key}"));
+        let path = oci_free_catcher_core::expand_home(&format!("~/.ssh/{key}"));
         if path.is_file() {
             // $HOME keeps the line portable; .env parsing expands it.
             println!("SSH_KEY_FILE=\"$HOME/.ssh/{key}\"");

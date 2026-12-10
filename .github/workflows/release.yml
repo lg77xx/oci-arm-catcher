@@ -30,9 +30,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          name="oci-arm-catcher-${GITHUB_REF_NAME}-aarch64-unknown-linux-musl"
+          name="oci-free-catcher-${GITHUB_REF_NAME}-aarch64-unknown-linux-musl"
           mkdir "$name"
-          cp target/aarch64-unknown-linux-musl/release/oci-arm-catcher "$name/"
+          cp target/aarch64-unknown-linux-musl/release/oci-free-catcher "$name/"
           cp README.md LICENSE "$name/"
           tar czf "$name.tar.gz" "$name"
           sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
@@ -41,5 +41,5 @@ jobs:
         with:
           generate_release_notes: true
           files: |
-            oci-arm-catcher-*.tar.gz
-            oci-arm-catcher-*.tar.gz.sha256
+            oci-free-catcher-*.tar.gz
+            oci-free-catcher-*.tar.gz.sha256

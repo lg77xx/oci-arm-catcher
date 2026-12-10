@@ -40,7 +40,7 @@ Thumbs.db
 .vscode/
 
 # Error log written by the catcher
-oci-arm-catcher-errors.log
+oci-free-catcher-errors.log
 
 # Rust build output
 target/

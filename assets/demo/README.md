@@ -10,7 +10,7 @@ fork. They are **kept for now** but are not this fork's own material:
   in the GIFs).
 
 Decision pending: either **re-record** them (`vhs assets/demo/demo.tape` against the local
-mock, `assets/demo/mock-oci.py`, with `OCI_ARM_CATCHER_ENDPOINT=http://127.0.0.1:8799`) so
+mock, `assets/demo/mock-oci.py`, with `OCI_FREE_CATCHER_ENDPOINT=http://127.0.0.1:8799`) so
 they show this fork's features, or **drop** them and the README lines that embed them.
 
 Until then, do not treat the GIFs as documentation of current behaviour.

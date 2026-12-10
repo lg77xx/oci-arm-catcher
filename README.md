@@ -9,13 +9,13 @@ dependency-free binary that retries `LaunchInstance` for an Always Free shape
 (`VM.Standard.A1.Flex` or `VM.Standard.E2.1.Micro`) until Oracle finally has
 capacity — then launches your instance and pings you.
 
-Forked from [deeplabua/oci-arm-catcher](https://github.com/deeplabua/oci-arm-catcher)
+Forked from [oci-arm-catcher](https://github.com/deeplabua/oci-arm-catcher)
 (MIT licence, original copyright retained). This fork adds support for fixed
 shapes (`VM.Standard.E2.1.Micro`) alongside the original A1.Flex target, plus a
 simple webhook notification on success/stop (Feishu/Lark or any JSON endpoint),
-and keeps the binary name `oci-arm-catcher` for compatibility.
+and uses the binary name `oci-free-catcher`.
 
-![oci-arm-catcher in action: two "Out of host capacity" answers, then the instance is created](assets/demo.gif)
+![oci-free-catcher in action: two "Out of host capacity" answers, then the instance is created](assets/demo.gif)
 
 <sub>Recorded against a local mock of the OCI API (`assets/demo/`) with a 5-second interval; the real default is 5 minutes.</sub>
 
@@ -59,7 +59,7 @@ often fails with **"Out of host capacity"**. US regions can be dry for hours or
 days; even busy EU/APAC regions dip in and out. Capacity frees up
 unpredictably, in small windows, and whoever's polling at that second wins.
 
-`oci-arm-catcher` is that poller. It hammers the launch API on a polite interval,
+`oci-free-catcher` is that poller. It hammers the launch API on a polite interval,
 recognises the "no capacity, try again" family of errors, and grabs the slot the
 instant one opens — including rotating across multiple Availability Domains if
 your region has them.
@@ -102,6 +102,11 @@ After a network error the binary resends the *same* request with the same
 `opc-retry-token`, so if the launch actually went through and only the answer
 was lost, OCI hands back that instance instead of creating a second one.
 
+> Caveat: some OCI configurations (wrong AD/region, unsupported shape) answer
+> `InvalidParameter` with a message containing "out of capacity"; the tool will
+> keep retrying that. If you see that text, check AD/region/shape rather than
+> waiting for capacity.
+
 ---
 
 ## Install
@@ -112,12 +117,12 @@ Python needed**.
 **Linux (aarch64, static musl — works on Oracle A1 Ubuntu)** — grab from this fork's Releases:
 
 ```bash
-TAG=v0.2.0
-curl -L -o oci-arm-catcher.tar.gz \
-  "https://github.com/lg77xx/oci-free-catcher/releases/download/${TAG}/oci-arm-catcher-${TAG}-aarch64-unknown-linux-musl.tar.gz"
-tar xzf oci-arm-catcher.tar.gz
-cd "oci-arm-catcher-${TAG}-aarch64-unknown-linux-musl"
-chmod +x oci-arm-catcher
+TAG=v0.3.0
+curl -L -o oci-free-catcher.tar.gz \
+  "https://github.com/lg77xx/oci-free-catcher/releases/download/${TAG}/oci-free-catcher-${TAG}-aarch64-unknown-linux-musl.tar.gz"
+tar xzf oci-free-catcher.tar.gz
+cd "oci-free-catcher-${TAG}-aarch64-unknown-linux-musl"
+chmod +x oci-free-catcher
 ```
 
 Or pick a build from [Releases](https://github.com/lg77xx/oci-free-catcher/releases).
@@ -144,29 +149,29 @@ Check it works — this is read-only, and it warns if `region` isn't your home
 region:
 
 ```bash
-oci-arm-catcher check
+oci-free-catcher check
 ```
 
 ---
 
 ## Quick start
 
-![oci-arm-catcher discover printing ready-to-paste .env lines](assets/discover.gif)
+![oci-free-catcher discover printing ready-to-paste .env lines](assets/discover.gif)
 
 Write your OCIDs into `.env` (read-only — it launches nothing):
 
 ```bash
-oci-arm-catcher discover > .env
+oci-free-catcher discover > .env
 ```
 
 Review `.env` (pick a subnet if you have several), then start the hunt:
 
 ```bash
-oci-arm-catcher
+oci-free-catcher
 ```
 
 That's it. It retries until capacity appears, launches the instance, prints its
-console link and sends a desktop notification. `oci-arm-catcher --help` lists
+console link and sends a desktop notification. `oci-free-catcher --help` lists
 every flag; each one can also be set in `.env` or as an environment variable.
 
 Prefer the original bash / PowerShell scripts (OCI CLI + Python)? See
@@ -182,9 +187,9 @@ passed as flags. Precedence: flag > environment variable > `.env`.
 ### Auto-discover your OCIDs
 
 ```bash
-oci-arm-catcher discover
+oci-free-catcher discover
 # or for E2 micro (x86):
-# oci-arm-catcher discover --shape VM.Standard.E2.1.Micro
+# oci-free-catcher discover --shape VM.Standard.E2.1.Micro
 ```
 
 It's **read-only** — it launches nothing, just prints your compartment,
@@ -256,7 +261,11 @@ it in pieces. The hunt keeps going after the first success, names the next one
 `<DISPLAY_NAME>-2` (then `-3`, …), and waits the full `RETRY_INTERVAL` before asking
 again — a win never makes it hammer. If OCI answers `LimitExceeded` *after* at least
 one instance exists, that is a normal finish (you have everything your quota allows),
-not an error.
+not an error. `LimitExceeded` *before* any success is still an error: the quota was
+already full when you started.
+
+`COUNT` is how many to create **in this run**, on top of whatever the account already
+has. One E2 already in the console and want the second? `COUNT=1`, not `2`.
 
 | Shape | Settings | Result |
 |---|---|---|
@@ -332,7 +341,7 @@ tmux new -s catcher
 Inside the session:
 
 ```bash
-oci-arm-catcher
+oci-free-catcher
 ```
 
 Detach with `Ctrl-b` then `d`; come back with:
@@ -369,7 +378,7 @@ webhook prints a warning and never fails the hunt.
 **nohup** — fire and forget, logs to a file:
 
 ```bash
-nohup oci-arm-catcher > catcher.log 2>&1 &
+nohup oci-free-catcher > catcher.log 2>&1 &
 ```
 
 Follow the log:
@@ -381,7 +390,7 @@ tail -f catcher.log
 **Windows** — leave a PowerShell window open, or start it in the background:
 
 ```powershell
-Start-Process oci-arm-catcher -RedirectStandardOutput catcher.log -WindowStyle Hidden
+Start-Process oci-free-catcher -RedirectStandardOutput catcher.log -WindowStyle Hidden
 ```
 
 In a terminal you get a live countdown; in a log file, one line per attempt.
@@ -390,7 +399,7 @@ In a terminal you get a live countdown; in a log file, one line per attempt.
 
 ## Troubleshooting
 
-**`oci-arm-catcher check` fails with `NotAuthenticated` (401)**
+**`oci-free-catcher check` fails with `NotAuthenticated` (401)**
 The key or fingerprint in `~/.oci/config` doesn't match the API key uploaded in
 the console, or `key_file` points at the wrong file. OCI also answers 401 when
 `region` is one your tenancy isn't subscribed to — set it to your home region. Encrypted keys aren't
@@ -424,12 +433,12 @@ running notification daemon (any desktop environment has one).
 
 ## Development & tests
 
-The Rust workspace has two crates: `crates/core` (`oci-arm-catcher-core` — the
-Compute/Identity calls and the retry loop) and `crates/cli` (the `oci-arm-catcher`
+The Rust workspace has two crates: `crates/core` (`oci-free-catcher-core` — the
+Compute/Identity calls and the retry loop) and `crates/cli` (the `oci-free-catcher`
 binary). Reading `~/.oci/config`, request signing and the HTTP client live in
 [oci-request-signer](https://github.com/deeplabua/oci-request-signer)
 ([crates.io](https://crates.io/crates/oci-request-signer)), shared with the other
-OCI tools by the original author. `OCI_ARM_CATCHER_ENDPOINT=http://127.0.0.1:8799` points the binary
+OCI tools by the original author. `OCI_FREE_CATCHER_ENDPOINT=http://127.0.0.1:8799` points the binary
 at a local mock (`assets/demo/mock-oci.py`) instead of Oracle.
 
 ```bash

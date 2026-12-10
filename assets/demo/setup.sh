@@ -37,7 +37,7 @@ MOCK_PID=$!
 trap 'kill $MOCK_PID 2>/dev/null; rm -rf "$WORK"' EXIT
 
 export OCI_CONFIG_FILE="$WORK/oci-config"
-export OCI_ARM_CATCHER_ENDPOINT="http://127.0.0.1:8799"
+export OCI_FREE_CATCHER_ENDPOINT="http://127.0.0.1:8799"
 export PATH="$REPO/target/release:$PATH"
 export HOME="$WORK"
 cd "$WORK" || exit 1

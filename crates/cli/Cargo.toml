@@ -1,5 +1,5 @@
 [package]
-name = "oci-arm-catcher"
+name = "oci-free-catcher"
 description = "oci-free-catcher: grab Oracle Cloud Always Free capacity (A1.Flex / E2.1.Micro) — one binary, no OCI CLI"
 keywords = ["oci", "oracle-cloud", "ampere", "arm", "free-tier"]
 categories = ["command-line-utilities"]
@@ -12,7 +12,7 @@ repository.workspace = true
 homepage.workspace = true
 
 [[bin]]
-name = "oci-arm-catcher"
+name = "oci-free-catcher"
 path = "src/main.rs"
 
 [dependencies]
@@ -20,7 +20,7 @@ anyhow.workspace = true
 clap.workspace = true
 dirs.workspace = true
 notify-rust.workspace = true
-oci-arm-catcher-core.workspace = true
+oci-free-catcher-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ureq.workspace = true

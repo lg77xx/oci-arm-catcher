@@ -5,9 +5,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail};
-use oci_arm_catcher_core::api::{A1_FLEX, ShapeConfig, SourceDetails, VnicDetails, is_flex};
-use oci_arm_catcher_core::expand_home;
-use oci_arm_catcher_core::{LaunchDetails, Plan};
+use oci_free_catcher_core::api::{A1_FLEX, ShapeConfig, SourceDetails, VnicDetails, is_flex};
+use oci_free_catcher_core::expand_home;
+use oci_free_catcher_core::{LaunchDetails, Plan};
 
 use crate::args::{CommonArgs, LaunchArgs};
 use crate::exit::UsageError;
@@ -144,6 +144,13 @@ pub fn plan(args: &LaunchArgs, file: &EnvFile) -> Result<Plan> {
     if count == 0 {
         bail!(UsageError::new("COUNT=0: ask for at least 1 instance"));
     }
+    if max_attempts.is_some_and(|max| max < u64::from(count)) {
+        eprintln!(
+            "warning: MAX_ATTEMPTS={} is below COUNT={count}; the hunt cannot reach {count} \
+             instances before it stops.",
+            max_attempts.unwrap_or_default()
+        );
+    }
 
     let availability_domains: Vec<String> = ads
         .iter()
@@ -177,6 +184,12 @@ pub fn plan(args: &LaunchArgs, file: &EnvFile) -> Result<Plan> {
                 missing.push(name);
             }
         }
+        if ocpus.is_some_and(|v| v <= 0.0) {
+            bail!(UsageError::new("OCPUS must be > 0"));
+        }
+        if memory_gb.is_some_and(|v| v <= 0.0) {
+            bail!(UsageError::new("MEMORY_GB must be > 0"));
+        }
     } else if availability_domains.len() > 1 {
         bail!(UsageError::new(format!(
             "{shape} is a fixed shape and is limited to one availability domain. \
@@ -188,7 +201,7 @@ pub fn plan(args: &LaunchArgs, file: &EnvFile) -> Result<Plan> {
         bail!(UsageError::new(format!(
             "missing settings: {}\n\
              Put them in .env (see .env.example) or pass them as flags; \
-             `oci-arm-catcher discover` prints most of them.",
+             `oci-free-catcher discover` prints most of them.",
             missing.join(", ")
         )));
     }
@@ -259,6 +272,28 @@ mod tests {
         file.insert("COUNT".into(), "0".into());
         let err = plan(&LaunchArgs::default(), &file).unwrap_err();
         assert!(err.to_string().contains("COUNT"), "{err}");
+    }
+
+    #[test]
+    fn non_positive_ocpus_or_memory_is_rejected() {
+        for (key, value) in [("OCPUS", "0"), ("OCPUS", "-1"), ("MEMORY_GB", "0"), ("MEMORY_GB", "-5")] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut file = env_with_key(dir.path());
+            file.insert(key.into(), value.into());
+            let err = plan(&LaunchArgs::default(), &file).unwrap_err();
+            assert!(err.to_string().contains(key), "{err}");
+        }
+    }
+
+    fn max_attempts_below_count_warns_but_does_not_stop() {
+        // `--max-attempts 1` is the documented first-run check; with COUNT=2 it cannot
+        // succeed, but it is still a valid way to test the configuration.
+        let dir = tempfile::tempdir().unwrap();
+        let mut file = env_with_key(dir.path());
+        file.insert("COUNT".into(), "2".into());
+        file.insert("MAX_ATTEMPTS".into(), "1".into());
+        let plan = plan(&LaunchArgs::default(), &file).unwrap();
+        assert_eq!((plan.count, plan.max_attempts), (2, Some(1)));
     }
 
     fn env_with_key(dir: &Path) -> EnvFile {
