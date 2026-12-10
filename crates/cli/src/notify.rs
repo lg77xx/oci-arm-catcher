@@ -59,7 +59,10 @@ impl Notifier {
         // Feishu answers 200 for a rejected bot too; the code carries the verdict.
         if self.feishu
             && let Ok(json) = serde_json::from_str::<serde_json::Value>(&text)
-            && json.get("code").and_then(|c| c.as_i64()).is_some_and(|c| c != 0)
+            && json
+                .get("code")
+                .and_then(|c| c.as_i64())
+                .is_some_and(|c| c != 0)
         {
             return Err(self.redact(&format!("Feishu rejected it: {text}")));
         }

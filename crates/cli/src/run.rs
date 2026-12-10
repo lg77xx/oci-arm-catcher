@@ -123,10 +123,7 @@ fn catch(
             println!("Console: {console}");
             ui::notify(&message);
             if let Some(notifier) = &notifier {
-                let text = format!(
-                    "{} ({state})\n{}\n{console}",
-                    d.display_name, d.shape
-                );
+                let text = format!("{} ({state})\n{}\n{console}", d.display_name, d.shape);
                 report_send(notifier.send("Oracle instance created", &text));
             }
             Ok(())
