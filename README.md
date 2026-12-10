@@ -15,11 +15,6 @@ shapes (`VM.Standard.E2.1.Micro`) alongside the original A1.Flex target, plus a
 simple webhook notification on success/stop (Feishu/Lark or any JSON endpoint),
 and keeps the binary name `oci-arm-catcher` for compatibility.
 
-Caught your instance? [oci-free-keeper](https://github.com/deeplabua/oci-free-keeper)
-tells you how close it is to being reclaimed as idle, and
-[oci-free-audit](https://github.com/deeplabua/oci-free-audit) checks that it — and the rest of your
-tenancy — stays free.
-
 ![oci-arm-catcher in action: two "Out of host capacity" answers, then the instance is created](assets/demo.gif)
 
 <sub>Recorded against a local mock of the OCI API (`assets/demo/`) with a 5-second interval; the real default is 5 minutes.</sub>
@@ -293,11 +288,9 @@ After a long hunt, the instance is worth protecting. These are the ways people l
 1. **Idle reclamation.** Oracle [may reclaim](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
    an Always Free instance it considers idle: over 7 days, CPU (95th percentile), network
    **and** memory utilisation all below 20% (memory counts for A1 only). One metric above 20%
-   is enough to stay safe — put the server to real use.
-   [oci-free-keeper](https://github.com/deeplabua/oci-free-keeper) reads 7 days of your
-   instance's metrics and shows which one keeps it safe, or that none does. The rule is written for Always Free
-   accounts: on the PAYG tenancy above, an A1 instance "idle" by that definition since June 2026
-   has not been reclaimed — a single observation, not a promise.
+   is enough to stay safe — put the server to real use. Check the rule against your own
+   instance's metrics in the console (Compute → Instances → Metrics) rather than trusting
+   a single observation.
 2. **The free trial ends.** Anything created during the 30-day trial that is *not* Always Free
    eligible — a bigger shape, A1 beyond the free allowance, extra storage — is stopped when the
    trial ends and deleted later, unless you upgrade to Pay-As-You-Go. Make sure the instance
@@ -314,13 +307,8 @@ What helps:
 - **Back up the boot volume.** Always Free includes 5 volume backups (boot and block together).
   A backup survives whatever happens to the instance; you can create a new one from it — and
   catch capacity for it with this tool again.
-- **Is it idle?** Run [oci-free-keeper](https://github.com/deeplabua/oci-free-keeper): read-only,
-  one line per instance — Safe, Close or At risk against Oracle's idle rule. Exit code 2 means
-  at risk, so it fits in a daily cron job.
-- **Is it still free?** Run [oci-free-audit](https://github.com/deeplabua/oci-free-audit): a
-  read-only check of your tenancy against the Always Free limits and against what Oracle
-  actually billed — A1 size, paid shapes, storage, backups, a budget alert. Exit code 0 means
-  all free, so it fits in cron.
+- **Watch the idle rule.** One metric above 20 % over 7 days is enough; if the box sits
+  unused, give it something to do or expect a reclaim notice.
 - **Set a budget alert** (Billing → Budgets, e.g. 1.00 with an email at 100% actual) so a charge
   reaches you the day it starts, not at the end of the month.
 
@@ -488,7 +476,8 @@ For the original A1-only version, see upstream
 If this caught you a free server:
 
 - ⭐ **[Star the repo](https://github.com/lg77xx/oci-free-catcher)** — it helps other people fighting "Out of host capacity" find it.
-- ☕ Consider supporting the original author at [deeplab.tools](https://deeplab.tools).
+- ☕ This is a fork; to support the original author, see the upstream repo,
+  [deeplabua/oci-arm-catcher](https://github.com/deeplabua/oci-arm-catcher).
 
 Both are completely optional. The tool is free and always will be.
 
