@@ -14,8 +14,9 @@ capacity — then launches your instance and pings you.
 
 Forked from [deeplabua/oci-arm-catcher](https://github.com/deeplabua/oci-arm-catcher)
 (MIT licence, original copyright retained). This fork adds support for fixed
-shapes (`VM.Standard.E2.1.Micro`) alongside the original A1.Flex target, and
-keeps the binary name `oci-arm-catcher` for compatibility.
+shapes (`VM.Standard.E2.1.Micro`) alongside the original A1.Flex target, plus a
+simple webhook notification on success/stop (Feishu/Lark or any JSON endpoint),
+and keeps the binary name `oci-arm-catcher` for compatibility.
 
 Caught your instance? [oci-free-keeper](https://github.com/deeplabua/oci-free-keeper)
 tells you how close it is to being reclaimed as idle, and
@@ -95,6 +96,10 @@ loop:
   └─ everything else      → wait RETRY_INTERVAL, rotate AD, retry
       "Out of host capacity" / 429 TooManyRequests / 5xx / timeout / network blip
 ```
+
+`notify` = desktop notification (best effort) **and**, if `NOTIFY_URL` is set, a
+webhook POST (Feishu/Lark body for Feishu URLs, otherwise `{"title","text"}`) so
+you can get pinged on your phone when it lands or gives up.
 
 The error handling is the important part: it stops immediately on real problems
 (bad OCID, auth failure, quota exceeded) instead of looping forever against a
