@@ -129,13 +129,14 @@ pub fn plan(args: &LaunchArgs, file: &EnvFile) -> Result<Plan> {
     let shape = pick(args.shape.clone(), file, "SHAPE")?.unwrap_or_else(|| A1_FLEX.to_owned());
     let ocpus = pick(args.ocpus, file, "OCPUS")?;
     let memory_gb = pick(args.memory_gb, file, "MEMORY_GB")?;
-    let display_name = pick(args.display_name.clone(), file, "DISPLAY_NAME")?.unwrap_or_else(|| {
-        if is_flex(&shape) {
-            "arm-free-1".into()
-        } else {
-            "e2-micro-1".into()
-        }
-    });
+    let display_name =
+        pick(args.display_name.clone(), file, "DISPLAY_NAME")?.unwrap_or_else(|| {
+            if is_flex(&shape) {
+                "arm-free-1".into()
+            } else {
+                "e2-micro-1".into()
+            }
+        });
     let boot_volume_gb = pick(args.boot_volume_gb, file, "BOOT_VOLUME_GB")?;
     let interval = pick(args.retry_interval, file, "RETRY_INTERVAL")?.unwrap_or(DEFAULT_INTERVAL);
     let max_attempts = pick(args.max_attempts, file, "MAX_ATTEMPTS")?;
@@ -163,7 +164,10 @@ pub fn plan(args: &LaunchArgs, file: &EnvFile) -> Result<Plan> {
     // OCPUS/MEMORY_GB only matter for flexible shapes. Fixed shapes (e.g. E2.1.Micro)
     // must not carry a shapeConfig in the launch request.
     if is_flex(&shape) {
-        for (name, set) in [("OCPUS", ocpus.is_some()), ("MEMORY_GB", memory_gb.is_some())] {
+        for (name, set) in [
+            ("OCPUS", ocpus.is_some()),
+            ("MEMORY_GB", memory_gb.is_some()),
+        ] {
             if !set {
                 missing.push(name);
             }

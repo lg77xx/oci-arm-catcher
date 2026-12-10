@@ -79,11 +79,7 @@ fn catch(
             size.ocpus,
             size.memory_in_gbs
         ),
-        None => println!(
-            "Region: {}  |  {}  |  fixed size",
-            client.region(),
-            d.shape
-        ),
+        None => println!("Region: {}  |  {}  |  fixed size", client.region(), d.shape),
     }
     if let Some(gb) = d.source_details.boot_volume_size_in_gbs {
         println!("Boot volume: {gb} GB");
@@ -267,8 +263,7 @@ fn discover(args: &DiscoverArgs, common: &CommonArgs, env_file: &EnvFile) -> Res
         ),
         None => println!(
             "# No image for shape {} and \"{}\"; try --os \"Oracle Linux\"",
-            shape,
-            args.os
+            shape, args.os
         ),
     }
 
