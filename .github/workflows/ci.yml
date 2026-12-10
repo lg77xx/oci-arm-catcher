@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, run_on_arm]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -41,7 +41,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # run_on_arm line: Linux only, to match the single release target.
+        # Linux only, to match the single release target. Add platforms here
+        # (and in release.yml) when a multi-platform release is wanted.
         os: [ubuntu-latest]
     steps:
       - uses: actions/checkout@v4

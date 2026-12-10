@@ -1,7 +1,8 @@
 name: Release
 
-# This line (run_on_arm) builds for one target only: Oracle's free A1 is aarch64, and the
-# E2.1.Micro it can also hunt is launched through the same API from that same box.
+# Builds for one target only, for now: Oracle's free A1 is aarch64, and the E2.1.Micro it
+# can also hunt is launched through the same API from that same box. Add targets here
+# (and in ci.yml) when a multi-platform release is wanted.
 on:
   push:
     tags:
