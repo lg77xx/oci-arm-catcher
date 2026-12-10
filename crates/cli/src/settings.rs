@@ -290,6 +290,7 @@ mod tests {
         }
     }
 
+    #[test]
     fn max_attempts_below_count_warns_but_does_not_stop() {
         // `--max-attempts 1` is the documented first-run check; with COUNT=2 it cannot
         // succeed, but it is still a valid way to test the configuration.
