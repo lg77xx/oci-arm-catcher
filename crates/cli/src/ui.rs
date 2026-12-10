@@ -61,10 +61,7 @@ impl Environment for Console {
                 );
             }
             Event::Waiting { wait } => {
-                println!(
-                    "  {}",
-                    dim(&format!("next one in {}s", wait.as_secs()))
-                );
+                println!("  {}", dim(&format!("next one in {}s", wait.as_secs())));
             }
         }
     }

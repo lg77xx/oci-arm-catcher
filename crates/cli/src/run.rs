@@ -154,14 +154,11 @@ fn catch(
         Err(error) => {
             ui::notify(&format!("Stopped: {error}"));
             if let Some(notifier) = &notifier {
-                let text = format!("{}
-{}", d.shape, error);
+                let text = format!("{}\n{}", d.shape, error);
                 report_send(notifier.send("Hunt stopped", &text));
             }
             Err(match hint_for(&error) {
-                Some(hint) => anyhow::anyhow!("{error}
-
-hint: {hint}"),
+                Some(hint) => anyhow::anyhow!("{error}\n\nhint: {hint}"),
                 None => error.into(),
             })
         }

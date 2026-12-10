@@ -119,7 +119,11 @@ pub trait Environment {
 ///
 /// The returned instances are in the order they were created. At most `max_attempts` calls
 /// are made in total, successes included.
-pub fn run(launcher: &impl Launcher, plan: &Plan, env: &mut impl Environment) -> Result<Vec<Instance>> {
+pub fn run(
+    launcher: &impl Launcher,
+    plan: &Plan,
+    env: &mut impl Environment,
+) -> Result<Vec<Instance>> {
     assert!(
         !plan.availability_domains.is_empty(),
         "a plan needs at least one availability domain"
@@ -156,7 +160,9 @@ pub fn run(launcher: &impl Launcher, plan: &Plan, env: &mut impl Environment) ->
                 ad_index = (ad_index + 1) % plan.availability_domains.len();
                 token = env.new_token();
                 // Politeness applies between successes too: never hammer after a win.
-                env.event(Event::Waiting { wait: plan.interval });
+                env.event(Event::Waiting {
+                    wait: plan.interval,
+                });
                 env.sleep(plan.interval);
                 continue;
             }
