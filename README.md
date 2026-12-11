@@ -119,9 +119,9 @@ Python needed**.
 ```bash
 TAG=v0.3.0
 curl -L -o oci-free-catcher.tar.gz \
-  "https://github.com/lg77xx/oci-free-catcher/releases/download/${TAG}/oci-free-catcher-${TAG}-aarch64-unknown-linux-musl.tar.gz"
+  "https://github.com/lg77xx/oci-free-catcher/releases/download/${TAG}/oci-free-catcher-${TAG}-linux-arm64.tar.gz"
 tar xzf oci-free-catcher.tar.gz
-cd "oci-free-catcher-${TAG}-aarch64-unknown-linux-musl"
+cd "oci-free-catcher-${TAG}-linux-arm64"
 chmod +x oci-free-catcher
 ```
 

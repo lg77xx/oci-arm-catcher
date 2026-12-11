@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          name="oci-free-catcher-${GITHUB_REF_NAME}-aarch64-unknown-linux-musl"
+          name="oci-free-catcher-${GITHUB_REF_NAME}-linux-arm64"
           mkdir "$name"
           cp target/aarch64-unknown-linux-musl/release/oci-free-catcher "$name/"
           cp README.md LICENSE "$name/"
