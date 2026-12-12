@@ -1,8 +1,7 @@
 name: Release
 
-# Builds for one target only, for now: Oracle's free A1 is aarch64, and the E2.1.Micro it
-# can also hunt is launched through the same API from that same box. Add targets here
-# (and in ci.yml) when a multi-platform release is wanted.
+# Asset names are friendly (linux-arm64), not Rust target triples.
+# Add a platform = one matrix row here + a runner in ci.yml if you want it built on push.
 on:
   push:
     tags:
@@ -12,34 +11,86 @@ permissions:
   contents: write
 
 jobs:
-  build-linux-arm64:
-    name: build (aarch64-unknown-linux-musl) — the only target on this branch
-    runs-on: ubuntu-24.04-arm
+  build:
+    name: build (${{ matrix.asset }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux: musl so the binary works on old Ubuntu (the free A1 ships 22.04).
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            asset: linux-arm64
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            asset: linux-x64
+          # Intel Mac runners are being retired by GitHub; add macos-x64 when asked for.
+          - os: macos-15
+            target: aarch64-apple-darwin
+            asset: macos-arm64
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset: windows-x64
     steps:
       - uses: actions/checkout@v4
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-unknown-linux-musl
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
       - name: Install musl tools
+        if: contains(matrix.target, 'musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - name: Build
-        run: cargo build --release --locked --target aarch64-unknown-linux-musl
-      - name: Package
-        shell: bash
+        run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Package (unix)
+        if: runner.os != 'Windows'
         run: |
           set -euo pipefail
-          name="oci-free-catcher-${GITHUB_REF_NAME}-linux-arm64"
+          name="oci-free-catcher-${GITHUB_REF_NAME}-${{ matrix.asset }}"
           mkdir "$name"
-          cp target/aarch64-unknown-linux-musl/release/oci-free-catcher "$name/"
+          cp "target/${{ matrix.target }}/release/oci-free-catcher" "$name/"
           cp README.md LICENSE "$name/"
           tar czf "$name.tar.gz" "$name"
-          sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
-      - name: Upload release assets
+          sha256sum "$name.tar.gz" >> SHA256SUMS-${{ matrix.asset }}
+      - name: Package (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $name = "oci-free-catcher-$env:GITHUB_REF_NAME-${{ matrix.asset }}"
+          New-Item -ItemType Directory -Path $name | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/oci-free-catcher.exe" "$name/"
+          Copy-Item README.md, LICENSE "$name/"
+          Compress-Archive -Path "$name" -DestinationPath "$name.zip"
+          (Get-FileHash -Algorithm SHA256 "$name.zip").Hash.ToLower() + "  $name.zip" | Out-File -Append -Encoding ascii SHA256SUMS-${{ matrix.asset }}
+      - name: Upload per-platform assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.asset }}
+          path: |
+            oci-free-catcher-*.tar.gz
+            oci-free-catcher-*.zip
+            SHA256SUMS-${{ matrix.asset }}
+  publish:
+    name: publish (release notes + SHA256SUMS)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Collect all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+      - name: Merge SHA256SUMS
+        run: |
+          set -euo pipefail
+          cat SHA256SUMS-* > SHA256SUMS
+      - name: Release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
             oci-free-catcher-*.tar.gz
-            oci-free-catcher-*.tar.gz.sha256
+            oci-free-catcher-*.zip
+            SHA256SUMS

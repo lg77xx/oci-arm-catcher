@@ -41,9 +41,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Linux only, to match the single release target. Add platforms here
-        # (and in release.yml) when a multi-platform release is wanted.
-        os: [ubuntu-latest]
+        # macOS still excluded: runners queue 15+ min. Add it when multi-platform matters.
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
 

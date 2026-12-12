@@ -878,7 +878,7 @@ dependencies = [
 
 [[package]]
 name = "oci-free-catcher"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -893,7 +893,7 @@ dependencies = [
 
 [[package]]
 name = "oci-free-catcher-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "oci-request-signer",
  "ring",

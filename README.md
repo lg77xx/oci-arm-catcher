@@ -20,17 +20,32 @@ Six steps, top to bottom. Every command is copy-paste.
 
 ### 1. Download the binary
 
-Linux ARM64 (works on Oracle's own free A1 boxes, any Ubuntu version):
+Pick your platform from [Releases](https://github.com/lg77xx/oci-free-catcher/releases/latest):
+
+| Platform | File |
+|---|---|
+| Linux ARM64 (Oracle A1) | `oci-free-catcher-v0.3.1-linux-arm64.tar.gz` |
+| Linux x86_64 | `oci-free-catcher-v0.3.1-linux-x64.tar.gz` |
+| macOS ARM (M-series) | `oci-free-catcher-v0.3.1-macos-arm64.tar.gz` |
+| Windows x64 | `oci-free-catcher-v0.3.1-windows-x64.zip` |
+
+Example (Linux ARM64):
 
 ```bash
 mkdir -p ~/oci-free-catcher && cd ~/oci-free-catcher
-TAG=v0.3.0
-curl -L -o oci-free-catcher.tar.gz \
-  "https://github.com/lg77xx/oci-free-catcher/releases/download/${TAG}/oci-free-catcher-${TAG}-linux-arm64.tar.gz"
+TAG=v0.3.1
+curl -L -o oci-free-catcher.tar.gz   "https://github.com/lg77xx/oci-free-catcher/releases/download/${TAG}/oci-free-catcher-${TAG}-linux-arm64.tar.gz"
 tar xzf oci-free-catcher.tar.gz
 cd "oci-free-catcher-${TAG}-linux-arm64"
 chmod +x oci-free-catcher
-./oci-free-catcher --version        # → oci-free-catcher 0.3.0
+./oci-free-catcher --version        # → oci-free-catcher 0.3.1
+```
+
+Verify the checksum:
+
+```bash
+curl -L -o SHA256SUMS   "https://github.com/lg77xx/oci-free-catcher/releases/download/${TAG}/SHA256SUMS"
+sha256sum -c SHA256SUMS --ignore-missing
 ```
 
 No binary for your platform? Build it: `cargo build --release` (Rust 1.92+).
