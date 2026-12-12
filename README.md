@@ -248,12 +248,28 @@ Oracle [may reclaim](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetie
 an Always Free instance idle for 7 days: CPU (95th percentile), network **and**
 memory all below 20%. One metric above 20% is enough — give the box a real
 job, and set a budget alert (Billing → Budgets) so a charge reaches you the
-day it starts. On PAYG, an instance above the allowance isn't deleted, it
-bills.
+day it starts.
 
-Allowance for reference: **A1.Flex 2 OCPU + 12 GB total**, up to **2×
-E2.1.Micro** (⅛ OCPU, 1 GB each), **200 GB** block storage shared by all
-volumes. Home region only.
+Allowance for reference (Always Free / home region only): **A1.Flex 2 OCPU +
+12 GB total**, up to **2× E2.1.Micro** (⅛ OCPU, 1 GB each), **200 GB** block
+storage shared by all volumes.
+
+### PAYG accounts: possibly 4 OCPU / 24 GB free — unverified
+
+Community reports say **Pay-As-You-Go accounts keep the old, larger A1
+allowance at no charge** — one tenancy we checked ourselves (created June
+2026, running 4 OCPU / 24 GB since) has been billed $0.00 through November
+2026. Oracle has never confirmed this, and newer tenancies may differ. If you
+upgrade to PAYG:
+
+- Set a **budget alert first** (Billing → Budgets). If the free ride doesn't
+  apply to your tenancy, a 4-OCPU A1 running flat-out bills roughly
+  $0.01/OCPU-hour — real money, daily.
+- Then just try it: set `OCPUS=4`, `MEMORY_GB=24` and run. The API refuses
+  (and the catcher stops cleanly) if your account doesn't get it.
+- Verify in **Billing → Cost Analysis** before trusting it, and re-check
+  after Oracle's next pricing shuffle — they changed the free allowance once
+  before, without announcing it.
 
 ## How it works
 
