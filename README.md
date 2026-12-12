@@ -2,494 +2,275 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/lg77xx/oci-free-catcher/ci.yml?branch=main&logo=github&label=CI)](https://github.com/lg77xx/oci-free-catcher/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/lg77xx/oci-free-catcher?style=flat&logo=github&label=Star)](https://github.com/lg77xx/oci-free-catcher/stargazers)
 
-**Grab Oracle Cloud's free Always Free capacity the moment it appears.** A single,
-dependency-free binary that retries `LaunchInstance` for an Always Free shape
-(`VM.Standard.A1.Flex` or `VM.Standard.E2.1.Micro`) until Oracle finally has
-capacity — then launches your instance and pings you.
+Watches Oracle Cloud's free tier and grabs an instance the second capacity
+appears — for the **A1.Flex (ARM)** and **E2.1.Micro (x86)** Always Free shapes.
+One static binary, no OCI CLI, no Python. When it lands (or gives up) it pings
+you on Feishu/Lark, ntfy, Bark, or any webhook.
 
 Forked from [oci-arm-catcher](https://github.com/deeplabua/oci-arm-catcher)
-(MIT licence, original copyright retained). This fork adds support for fixed
-shapes (`VM.Standard.E2.1.Micro`) alongside the original A1.Flex target, plus a
-simple webhook notification on success/stop (Feishu/Lark or any JSON endpoint),
-and uses the binary name `oci-free-catcher`.
-
-![oci-free-catcher in action: two "Out of host capacity" answers, then the instance is created](assets/demo.gif)
-
-<sub>Recorded against a local mock of the OCI API (`assets/demo/`) with a 5-second interval; the real default is 5 minutes.</sub>
-
-If you've ever tried to create a free Ampere A1 instance and hit this,
-repeatedly, for days:
-
-```
-ServiceError:
-  code: InternalError
-  message: Out of host capacity.
-```
-
-…this is for you. Start it, walk away, get a notification when your instance is
-up.
-
-> Works on **macOS, Linux, and Windows**. One binary that talks to the OCI API
-> directly. Looking for the original bash / PowerShell scripts? They're in
-> [`legacy/`](legacy/).
+(MIT, original copyright retained), which hunts A1.Flex only. This fork adds
+E2.1.Micro, multi-instance (`COUNT`), and webhook notifications.
 
 ---
 
-## Why this exists
+## Quick start
 
-Oracle's [Always Free tier](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
-gives every account **2 ARM OCPUs and 12 GB of RAM** on the Ampere A1 platform —
-genuinely free, forever, no trial clock. Still one of the best free compute deals
-anywhere: enough for a self-hosted app stack, a game server, or a personal VPN.
+Six steps, top to bottom. Every command is copy-paste.
 
-> **Note (June 2026):** Oracle quietly halved the Always Free Ampere allowance
-> from 4 OCPU / 24 GB to **2 OCPU / 12 GB** (1,500 OCPU-hours + 9,000 GB-hours per
-> month) on 15 June 2026, with no announcement. Pay-as-you-go accounts have
-> reportedly kept the old 4 OCPU / 24 GB at no charge. One data point we checked
-> ourselves: a PAYG tenancy created on 4 June 2026 runs a 4 OCPU / 24 GB A1 instance,
-> and Oracle's Usage API shows it at **0.00 for September, October and November 2026**.
-> Oracle hasn't confirmed this publicly, and newer tenancies may differ — check your
-> own billing (Billing → Cost Analysis) before assuming. Set `OCPUS` / `MEMORY_GB` in
-> your `.env` to whatever your account actually allows.
+### 1. Download the binary
 
-The catch: those ARM hosts are in heavy demand, so launching an instance very
-often fails with **"Out of host capacity"**. US regions can be dry for hours or
-days; even busy EU/APAC regions dip in and out. Capacity frees up
-unpredictably, in small windows, and whoever's polling at that second wins.
-
-`oci-free-catcher` is that poller. It hammers the launch API on a polite interval,
-recognises the "no capacity, try again" family of errors, and grabs the slot the
-instant one opens — including rotating across multiple Availability Domains if
-your region has them.
-
-It's a single binary with no runtime dependencies — it signs OCI API requests
-itself with the key in your `~/.oci/config`, so there's no OCI CLI or Python to
-install. The original scripts have caught a 4 OCPU / 24 GB A1 instance on a
-real account (under the pre-June-2026 limits).
-
-## Who it's for
-
-Anyone trying to provision an Always Free (or paid) `A1.Flex` ARM instance who
-keeps hitting capacity errors — homelabbers, self-hosters, indie devs, students,
-and devops folks who want a free always-on ARM box.
-
----
-
-## How it works
-
-```
-loop:
-  LaunchInstance  shape=<SHAPE> (shapeConfig only for Flex shapes) ...
-  ├─ success              → print instance OCID + console link, notify, exit 0
-  ├─ 4xx (request is bad) → print it, notify, stop (so you can fix config)
-  │   auth failure / bad OCID / LimitExceeded
-  └─ everything else      → wait RETRY_INTERVAL, rotate AD, retry
-      "Out of host capacity" / 429 TooManyRequests / 5xx / timeout / network blip
-```
-
-`notify` = desktop notification (best effort) **and**, if `NOTIFY_URL` is set, a
-webhook POST (Feishu/Lark body for Feishu URLs, otherwise `{"title","text"}`) so
-you can get pinged on your phone when it lands or gives up.
-
-The error handling is the important part: it stops immediately on real problems
-(bad OCID, auth failure, quota exceeded) instead of looping forever against a
-wall, and keeps retrying on everything else, so an unfamiliar transient error
-can't silently end a multi-day hunt.
-
-After a network error the binary resends the *same* request with the same
-`opc-retry-token`, so if the launch actually went through and only the answer
-was lost, OCI hands back that instance instead of creating a second one.
-
-> Caveat: some OCI configurations (wrong AD/region, unsupported shape) answer
-> `InvalidParameter` with a message containing "out of capacity"; the tool will
-> keep retrying that. If you see that text, check AD/region/shape rather than
-> waiting for capacity.
-
----
-
-## Install
-
-One self-contained binary. It talks to the OCI API directly — **no OCI CLI and no
-Python needed**.
-
-**Linux (aarch64, static musl — works on Oracle A1 Ubuntu)** — grab from this fork's Releases:
+Linux ARM64 (works on Oracle's own free A1 boxes, any Ubuntu version):
 
 ```bash
+mkdir -p ~/oci-free-catcher && cd ~/oci-free-catcher
 TAG=v0.3.0
 curl -L -o oci-free-catcher.tar.gz \
   "https://github.com/lg77xx/oci-free-catcher/releases/download/${TAG}/oci-free-catcher-${TAG}-linux-arm64.tar.gz"
 tar xzf oci-free-catcher.tar.gz
 cd "oci-free-catcher-${TAG}-linux-arm64"
 chmod +x oci-free-catcher
+./oci-free-catcher --version        # → oci-free-catcher 0.3.0
 ```
 
-Or pick a build from [Releases](https://github.com/lg77xx/oci-free-catcher/releases).
+No binary for your platform? Build it: `cargo build --release` (Rust 1.92+).
 
-Other platforms: build from source with `cargo build --release` (Rust 1.92+). The
-upstream builds at [deeplabua/oci-arm-catcher](https://github.com/deeplabua/oci-arm-catcher/releases)
-do **not** include this fork's additions (E2.1.Micro, `COUNT`, webhook notifications).
+### 2. Give it an OCI API key
 
-## Prerequisites
+One-time. In the OCI web console: top-right avatar → **My profile** →
+**API keys** → **Add API key** → **Generate API key pair** → **Download
+private key** → **Add**. Copy the "Configuration file preview" it shows.
 
-1. **An Oracle Cloud account** (Always Free is fine). Note your **home region**
-   — the one picked at sign-up. Always Free instances can **only** be created
-   there.
-2. **A VCN with a public subnet** in your home region. The OCI console's "Create
-   VCN with Internet Connectivity" wizard sets this up in one click.
-3. **An API key in `~/.oci/config`.** In the console: profile menu → *My
-   profile* → *API keys* → *Add API key* → *Generate API key pair*. Download
-   the private key, then paste the "Configuration file preview" it shows into
-   `~/.oci/config` and point `key_file` at the downloaded key. (If you already
-   ran `oci setup config`, you're done.) `region` there must be your home
-   region.
-
-Check it works — this is read-only, and it warns if `region` isn't your home
-region:
+On the machine that will run the catcher:
 
 ```bash
-oci-free-catcher check
+mkdir -p ~/.oci && chmod 700 ~/.oci
+# put the downloaded .pem at ~/.oci/oci_api_key.pem
+#   (scp it over, or: nano ~/.oci/oci_api_key.pem and paste its contents)
+nano ~/.oci/config                  # paste the preview; fix key_file to:
+#   key_file=/home/YOU/.oci/oci_api_key.pem
+chmod 600 ~/.oci/config ~/.oci/oci_api_key.pem
+```
+
+Then prove it works (read-only):
+
+```bash
+./oci-free-catcher check
+# OK: authenticated to us-sanjose-1 as tenancy ocid1.tenancy...
+#   home region: us-sanjose-1 (Always Free applies here)
+#   availability domain: XXXX:US-SANJOSE-1-AD-1
+```
+
+If `region` is not your home region, fix it in `~/.oci/config` — Always Free
+exists **only** in the home region.
+
+### 3. Generate your config
+
+```bash
+./oci-free-catcher discover --shape VM.Standard.E2.1.Micro > .env
+chmod 600 .env
+cat .env
+```
+
+`discover` is read-only. It prints your compartment, the availability domain,
+a public subnet, and the newest matching (x86_64) Ubuntu image as
+ready-to-paste `.env` lines. For the ARM shape, drop the `--shape` flag.
+
+**Check two things in the output:**
+
+- **One `SUBNET_ID` is picked for you** (the first public subnet). Several
+  listed? Uncomment the one you want.
+- **No `SSH_KEY_FILE` line?** No `.pub` key was found in `~/.ssh`. Add one:
+
+  ```bash
+  ls ~/.ssh/*.pub 2>/dev/null || ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519
+  echo 'SSH_KEY_FILE="$HOME/.ssh/id_ed25519.pub"' >> .env
+  ```
+
+  That public key goes onto the new instance — keep the matching private key
+  on whatever machine you'll SSH from.
+
+### 4. Choose your free allowance
+
+Always Free compute is a **total**, and you can split it. Put one of these in
+`.env`:
+
+| You want | Lines to add |
+|---|---|
+| Both E2.1.Micro instances | `COUNT=2` |
+| One full-size A1.Flex ARM box | `SHAPE="VM.Standard.A1.Flex"` + `OCPUS=2` + `MEMORY_GB=12` (re-run `discover` without `--shape` first) |
+| Two half-size A1.Flex ARM boxes | A1 lines + `OCPUS=1` + `MEMORY_GB=6` + `COUNT=2` |
+
+Optional extras:
+
+```bash
+cat >> .env <<'EOF'
+DISPLAY_NAME="e2-micro"
+NOTIFY_URL="https://open.feishu.cn/open-apis/bot/v2/hook/xxxx"
+COUNT=2
+EOF
+```
+
+`NOTIFY_URL` — a Feishu/Lark bot webhook (from a group chat: settings →
+bots → add custom bot). ntfy, Bark, Slack and any JSON endpoint work too —
+see [Notifications](#notifications).
+
+### 5. Test once
+
+```bash
+./oci-free-catcher run --max-attempts 1
+```
+
+Read the result:
+
+| You see | Meaning |
+|---|---|
+| `Out of host capacity. (HTTP 500)`, exit | ✅ Everything works. No capacity right now — that's the whole game. Notification "Hunt stopped" should have arrived. |
+| Capacity message **but no notification** | Config fine; webhook isn't. Check the `warning: webhook ...` line and your `NOTIFY_URL`. |
+| `InvalidParameter` | Wrong OCID, or image/shape architecture mismatch. Fix `.env`. |
+| `NotAuthorizedOrNotFound` | An OCID is from another region, or the API key is off. |
+| `LimitExceeded` | Quota already full — you already own the instances. |
+
+### 6. Run it for real
+
+```bash
+nohup ./oci-free-catcher run > catcher.log 2>&1 &
+echo $! > catcher.pid
+```
+
+It retries every 5 minutes (`RETRY_INTERVAL=660` for 11, if you prefer), pings
+you when an instance lands, and exits once it has `COUNT` of them.
+
+```bash
+tail -n 20 catcher.log        # progress
+pgrep -af oci-free-catcher    # still alive?
+kill $(cat catcher.pid)       # stop
 ```
 
 ---
 
-## Quick start
+## Settings reference
 
-![oci-free-catcher discover printing ready-to-paste .env lines](assets/discover.gif)
-
-Write your OCIDs into `.env` (read-only — it launches nothing):
-
-```bash
-oci-free-catcher discover > .env
-```
-
-Review `.env` (pick a subnet if you have several), then start the hunt:
-
-```bash
-oci-free-catcher
-```
-
-That's it. It retries until capacity appears, launches the instance, prints its
-console link and sends a desktop notification. `oci-free-catcher --help` lists
-every flag; each one can also be set in `.env` or as an environment variable.
-
-Prefer the original bash / PowerShell scripts (OCI CLI + Python)? See
-[`legacy/README.md`](legacy/README.md).
-
----
-
-## Configuration
-
-All settings live in `.env` (see [`.env.example`](.env.example)), or can be
-passed as flags. Precedence: flag > environment variable > `.env`.
-
-### Auto-discover your OCIDs
-
-```bash
-oci-free-catcher discover
-# or for E2 micro (x86):
-# oci-free-catcher discover --shape VM.Standard.E2.1.Micro
-```
-
-It's **read-only** — it launches nothing, just prints your compartment,
-availability domain(s), public subnets and the latest matching image, formatted as
-`.env` lines. Defaults to A1.Flex; use `--shape VM.Standard.E2.1.Micro` for x86
-micro (and remember E2 is limited to one AD in multi-AD regions).
-
-### Finding values manually
-
-If you'd rather look them up in the console: **compartment** — the tenancy OCID
-(profile menu → *Tenancy*); **availability domain** — *Compute → Instances →
-Create instance → Placement*; **subnet** — *Networking → Virtual cloud networks
-→ your VCN → Subnets*; **image** — an **aarch64** image from *Compute → Custom
-images / Platform images*; **SSH key** — your `~/.ssh/*.pub`.
-
-### All settings
-
-Each setting can be a flag (`--retry-interval 120`), an environment variable or
-a line in `.env`.
-
-| Variable | Required | Default | Notes |
-|---|---|---|---|
-| `SHAPE` | no | `VM.Standard.A1.Flex` | Target shape. Use `VM.Standard.E2.1.Micro` for x86 micro (fixed 1/8 OCPU, 1 GB). |
-| `COMPARTMENT_ID` | yes | — | Compartment / tenancy OCID |
-| `AVAILABILITY_DOMAIN` | yes\* | — | Single AD |
-| `AVAILABILITY_DOMAINS` | yes\* | — | Comma-separated ADs to rotate across; overrides the single one. Do **not** use for E2.1.Micro in multi-AD regions (E2 is limited to one AD). |
-| `SUBNET_ID` | yes | — | Public subnet OCID |
-| `IMAGE_ID` | yes | — | Image OCID matching shape architecture (x86_64 for E2.1.Micro, aarch64 for A1.Flex) |
-| `SSH_KEY_FILE` | yes | — | Path to your `.pub` key |
-| `OCPUS` | Flex only | — | A1.Flex only. Always Free max is 2 total (was 4 before 15 Jun 2026) |
-| `MEMORY_GB` | Flex only | — | A1.Flex only. Always Free max is 12 total (was 24 before 15 Jun 2026) |
-| `DISPLAY_NAME` | no | `arm-free-1` / `e2-micro-1` | Instance name in the console |
-| `RETRY_INTERVAL` | no | `300` | Seconds between attempts |
-| `BOOT_VOLUME_GB` | no | 50 (Oracle's default) | Boot volume size; the 200 GB Always Free block storage is shared by all boot and block volumes |
-| `MAX_ATTEMPTS` | no | unlimited | Give up after this many attempts |
-| `COUNT` | no | `1` | How many instances to end up with. Extra ones get `-2`, `-3`… appended to `DISPLAY_NAME`. The free allowance is a total you can split: E2.1.Micro `COUNT=2`; A1.Flex either `COUNT=1` with `OCPUS=2`/`MEMORY_GB=12`, or `COUNT=2` with `OCPUS=1`/`MEMORY_GB=6`. |
-| `NOTIFY_URL` | no | — | Webhook POSTed when the hunt ends. Feishu/Lark bot URLs get Feishu's body shape; anything else gets `{"title","text"}` (ntfy, Bark, Slack, self-hosted). Also read as `NOTIFY_WEBHOOK`. Secrets in the URL are redacted from errors. |
-
+Every setting is a `.env` line, a flag, or an environment variable (flag wins).
 Credentials come from `~/.oci/config` (`--oci-config`, `--profile` to change).
 
-\* Set **either** `AVAILABILITY_DOMAIN` (one AD) **or** `AVAILABILITY_DOMAINS`
-(rotation). If both are set, the rotating list wins. For fixed shapes
-(E2.1.Micro) rotation is disabled: they are limited to one AD, so pass a
-single `AVAILABILITY_DOMAIN` (the one marked "Always Free Eligible" in the
-OCI console).
-
-> **Which AD for E2.1.Micro?** Don't guess — a wrong AD looks like endless
-> `Out of host capacity`. Ask Gemini/Claude: *"Which availability domain is
-> Always Free Eligible for VM.Standard.E2.1.Micro in `<your-region>`?"* Or check
-> the OCI console (create-instance page → Placement shows the eligible AD).
-> You can also list AD names (the 4-char prefix is tenant-specific):
->
-> ```bash
-> oci iam availability-domain list --region <your-region> --all
-> ```
->
-> Examples (single-AD regions — only AD-1 exists):
-> - US West (San Jose) `us-sanjose-1` → `<prefix>:US-SANJOSE-1-AD-1` (e.g. `Uocm:US-SANJOSE-1-AD-1`)
-> - South Korea North (Chuncheon) `ap-chuncheon-1` → `<prefix>:AP-CHUNCHEON-1-AD-1`
->
-> Multi-AD regions (Ashburn/Phoenix/Frankfurt etc.) have 3 ADs, but E2.1.Micro
-> is typically eligible in only one of them — confirm the "Always Free Eligible"
-> one before running.
-
-### More than one instance
-
-Always Free gives you a **total**, not a single instance, and `COUNT` lets you take
-it in pieces. The hunt keeps going after the first success, names the next one
-`<DISPLAY_NAME>-2` (then `-3`, …), and waits the full `RETRY_INTERVAL` before asking
-again — a win never makes it hammer. If OCI answers `LimitExceeded` *after* at least
-one instance exists, that is a normal finish (you have everything your quota allows),
-not an error. `LimitExceeded` *before* any success is still an error: the quota was
-already full when you started.
-
-`COUNT` is how many to create **in this run**, on top of whatever the account already
-has. One E2 already in the console and want the second? `COUNT=1`, not `2`.
-
-| Shape | Settings | Result |
+| Variable | Default | Notes |
 |---|---|---|
-| `VM.Standard.E2.1.Micro` | `COUNT=2` | both free micro instances |
-| `VM.Standard.A1.Flex` | `COUNT=1`, `OCPUS=2`, `MEMORY_GB=12` | one full-size ARM box |
-| `VM.Standard.A1.Flex` | `COUNT=2`, `OCPUS=1`, `MEMORY_GB=6` | two half-size ARM boxes |
+| `SHAPE` | `VM.Standard.A1.Flex` | `VM.Standard.E2.1.Micro` for x86 micro. Fixed shapes take no `OCPUS`/`MEMORY_GB`. |
+| `COMPARTMENT_ID` | — | Tenancy OCID works |
+| `AVAILABILITY_DOMAIN` | — | One AD. **E2.1.Micro: this is the only AD setting allowed.** |
+| `AVAILABILITY_DOMAINS` | — | Comma-separated, A1.Flex only, rotates per attempt, overrides the single one. |
+| `SUBNET_ID` | — | Public subnet OCID |
+| `IMAGE_ID` | — | Must match the shape's architecture (x86_64 for E2, aarch64 for A1) |
+| `SSH_KEY_FILE` | — | Your `.pub` file; `$HOME` is expanded |
+| `OCPUS` / `MEMORY_GB` | — | A1.Flex only. Free totals: 2 OCPU / 12 GB. Must be > 0. |
+| `DISPLAY_NAME` | `arm-free-1` / `e2-micro-1` | Instance 2 gets `-2`, instance 3 `-3`, … |
+| `COUNT` | `1` | How many to create **this run** (already have one E2 and want the second? `COUNT=1`). |
+| `RETRY_INTERVAL` | `300` | Seconds between attempts. Don't go below ~60; Oracle throttles harder and may flag the account. |
+| `MAX_ATTEMPTS` | unlimited | Stop after N attempts |
+| `BOOT_VOLUME_GB` | 50 | Shares the 200 GB free block-storage pool |
+| `NOTIFY_URL` | — | Webhook on success/stop. Alias: `NOTIFY_WEBHOOK`. |
 
-Both E2 instances must sit in the same (single eligible) AD; A1 instances rotate ADs
-as usual. One notification is sent at the end listing every instance.
+### Multi-instance rules
 
-### Multi-AD rotation
+The hunt continues after a success: next instance is named `-2`, gets a fresh
+retry token, and still waits the full interval first — a win never turns into
+a burst. `LimitExceeded` **after** at least one win is a normal finish (you
+have everything the quota allows); before any win it's an error (quota was
+already full when you started).
 
-Regions like Ashburn, Phoenix, and Frankfurt have three Availability Domains,
-and capacity can appear in any one of them. Set them all and the catcher cycles
-through on each retry, multiplying your chances:
+### Multi-AD rotation (A1.Flex only)
+
+Ashburn/Phoenix/Frankfurt have three ADs; capacity appears in any of them:
 
 ```bash
 AVAILABILITY_DOMAINS="Abcd:US-ASHBURN-1-AD-1,Abcd:US-ASHBURN-1-AD-2,Abcd:US-ASHBURN-1-AD-3"
 ```
 
-(Most single-AD regions just use `AVAILABILITY_DOMAIN`.)
+E2.1.Micro is creatable in only one AD — the catcher refuses a rotation list
+for fixed shapes. Which AD? Don't guess: the create-instance page in the
+console marks it **Always Free Eligible**. Single-AD regions (San Jose,
+Chuncheon, …) have just `AD-1`.
 
----
+## Notifications
 
-## Keeping your instance
+A webhook is POSTed once, when the hunt ends — success or stop.
 
-After a long hunt, the instance is worth protecting. These are the ways people lose one:
-
-1. **Idle reclamation.** Oracle [may reclaim](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
-   an Always Free instance it considers idle: over 7 days, CPU (95th percentile), network
-   **and** memory utilisation all below 20% (memory counts for A1 only). One metric above 20%
-   is enough to stay safe — put the server to real use. Check the rule against your own
-   instance's metrics in the console (Compute → Instances → Metrics) rather than trusting
-   a single observation.
-2. **The free trial ends.** Anything created during the 30-day trial that is *not* Always Free
-   eligible — a bigger shape, A1 beyond the free allowance, extra storage — is stopped when the
-   trial ends and deleted later, unless you upgrade to Pay-As-You-Go. Make sure the instance
-   fits the Always Free limits below before the trial runs out.
-3. **Limits change.** On 15 June 2026 the A1 allowance was halved without notice. On a PAYG
-   account an instance above the allowance is not deleted, it starts costing money.
-4. **Payment or terms problems.** On PAYG, a failed card payment can get the account suspended;
-   any account can be terminated for breaking Oracle's terms (crypto mining is the classic).
-5. **Your own mistake.** Terminating an instance deletes its boot volume unless you choose to
-   keep it.
-
-What helps:
-
-- **Back up the boot volume.** Always Free includes 5 volume backups (boot and block together).
-  A backup survives whatever happens to the instance; you can create a new one from it — and
-  catch capacity for it with this tool again.
-- **Watch the idle rule.** One metric above 20 % over 7 days is enough; if the box sits
-  unused, give it something to do or expect a reclaim notice.
-- **Set a budget alert** (Billing → Budgets, e.g. 1.00 with an email at 100% actual) so a charge
-  reaches you the day it starts, not at the end of the month.
-
-The full Always Free compute allowance, for reference: **A1.Flex — 2 OCPU and
-12 GB in total** (one instance, or two smaller ones), plus up to two
-**E2.1.Micro** (1/8 OCPU, 1 GB) instances, and **200 GB** of block storage
-shared by all boot and block volumes. All in your home region.
-
----
-
-## Running it in the background
-
-You'll likely want this running for hours. Pick one:
-
-**tmux / screen** — a session you can detach from and come back to:
-
-```bash
-tmux new -s catcher
-```
-
-Inside the session:
-
-```bash
-oci-free-catcher
-```
-
-Detach with `Ctrl-b` then `d`; come back with:
-
-```bash
-tmux attach -t catcher
-```
-
-### Getting told when it lands
-
-Add a webhook and the hunt pings you on success *and* on giving up — no need to
-keep a terminal open:
-
-```bash
-NOTIFY_URL="https://open.feishu.cn/open-apis/bot/v2/hook/xxxx"
-```
-
-| Service | URL |
+| Service | `NOTIFY_URL` |
 |---|---|
 | Feishu / Lark bot | `https://open.feishu.cn/open-apis/bot/v2/hook/...` |
 | ntfy | `https://ntfy.sh/your-topic` |
 | Bark | `https://api.day.app/your-key` |
-| Telegram | `https://api.telegram.org/bot<token>/sendMessage?chat_id=<id>` (see note) |
-| Self-hosted | any `https://` endpoint that accepts JSON |
+| Self-hosted | any `https://` endpoint accepting JSON |
 
-Feishu is recognized by its URL and gets the exact body a custom bot expects
-(`msg_type`/`content`), including the non-zero `code` it returns when it rejects
-you. Everything else receives `{"title": "...", "text": "..."}`. A failing
-webhook prints a warning and never fails the hunt.
-
-> Telegram needs `chat_id` and its body shape differs; use a relay or ntfy
-> instead, or open an issue.
-
-**nohup** — fire and forget, logs to a file:
-
-```bash
-nohup oci-free-catcher > catcher.log 2>&1 &
-```
-
-Follow the log:
-
-```bash
-tail -f catcher.log
-```
-
-**Windows** — leave a PowerShell window open, or start it in the background:
-
-```powershell
-Start-Process oci-free-catcher -RedirectStandardOutput catcher.log -WindowStyle Hidden
-```
-
-In a terminal you get a live countdown; in a log file, one line per attempt.
-
----
+Feishu URLs are detected and get Feishu's exact bot body (including its
+non-zero `code` rejection signal). Everything else receives
+`{"title": "...", "text": "..."}`. Telegram's shape differs — relay through
+ntfy. A failing webhook prints a warning and never fails the hunt. The URL
+contains the bot secret, so errors redact it to `<NOTIFY_URL>`.
 
 ## Troubleshooting
 
-**`oci-free-catcher check` fails with `NotAuthenticated` (401)**
-The key or fingerprint in `~/.oci/config` doesn't match the API key uploaded in
-the console, or `key_file` points at the wrong file. OCI also answers 401 when
-`region` is one your tenancy isn't subscribed to — set it to your home region. Encrypted keys aren't
-supported yet — write an unencrypted copy with
-`openssl rsa -in key.pem -out key_nopass.pem` and point `key_file` at it.
+- **`NotAuthenticated` (401)** — fingerprint in `~/.oci/config` doesn't match
+  the console key, `key_file` is wrong, or `region` isn't one your tenancy is
+  subscribed to. Encrypted keys aren't supported: `openssl rsa -in key.pem -out key_nopass.pem`.
+- **`Out of host capacity` forever** — that's the job. Leave it running. If it
+  says `InvalidParameter` *and* "out of capacity", you may be in a region/AD
+  that can't create this shape at all — check the console before waiting.
+- **`NotAuthorizedOrNotFound`, stops immediately** — an OCID is from another
+  region than your profile. All three of `COMPARTMENT_ID`, `SUBNET_ID`,
+  `IMAGE_ID` must match the config's region.
+- **`LimitExceeded`** — free quota already used. E2: 2 instances; A1: 2 OCPU /
+  12 GB total. Delete or shrink existing instances.
+- **Image won't boot** — `IMAGE_ID` architecture doesn't match the shape.
+  Re-run `discover --shape <SHAPE>`.
+- **No desktop notification** — Linux needs a notification daemon (any desktop
+  has one); headless boxes should use `NOTIFY_URL` instead.
 
-**It keeps printing `InternalError: Out of host capacity.`**
-That's expected — it's working. Capacity genuinely isn't available yet. Leave it
-running. Consider adding more Availability Domains.
+## Keeping your instance
 
-**`NotAuthorizedOrNotFound` and it stops immediately**
-This is *not* a capacity error, so the catcher stops on purpose. Usually a wrong
-or mismatched OCID — check that `COMPARTMENT_ID`, `SUBNET_ID` and `IMAGE_ID`
-all belong to the **same region** as your profile.
+Oracle [may reclaim](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
+an Always Free instance idle for 7 days: CPU (95th percentile), network **and**
+memory all below 20%. One metric above 20% is enough — give the box a real
+job, and set a budget alert (Billing → Budgets) so a charge reaches you the
+day it starts. On PAYG, an instance above the allowance isn't deleted, it
+bills.
 
-**`LimitExceeded`**
-You've hit the free-tier allowance for that shape. For A1.Flex: **2 OCPU / 12 GB
-total** (since 15 Jun 2026). For E2.1.Micro: **2 instances**. Delete/shrink
-existing instances or lower `OCPUS` / `MEMORY_GB` (A1 only). Not a capacity error,
-so the catcher stops.
+Allowance for reference: **A1.Flex 2 OCPU + 12 GB total**, up to **2×
+E2.1.Micro** (⅛ OCPU, 1 GB each), **200 GB** block storage shared by all
+volumes. Home region only.
 
-**The image won't boot / wrong architecture**
-`IMAGE_ID` must match the shape: **x86_64** for `VM.Standard.E2.1.Micro`,
-**aarch64 (ARM)** for `VM.Standard.A1.Flex`. Use `discover --shape <SHAPE>`.
+## How it works
 
-**Notifications don't show up**
-They're best-effort; the terminal output is always there. On Linux they need a
-running notification daemon (any desktop environment has one).
-
----
-
-## Development & tests
-
-The Rust workspace has two crates: `crates/core` (`oci-free-catcher-core` — the
-Compute/Identity calls and the retry loop) and `crates/cli` (the `oci-free-catcher`
-binary). Reading `~/.oci/config`, request signing and the HTTP client live in
-[oci-request-signer](https://github.com/deeplabua/oci-request-signer)
-([crates.io](https://crates.io/crates/oci-request-signer)), shared with the other
-OCI tools by the original author. `OCI_FREE_CATCHER_ENDPOINT=http://127.0.0.1:8799` points the binary
-at a local mock (`assets/demo/mock-oci.py`) instead of Oracle.
-
-```bash
-cargo test
+```
+loop:
+  LaunchInstance  shape=<SHAPE> (shapeConfig only for Flex shapes)
+  ├─ success         → report, notify, (continue if COUNT not reached)
+  ├─ 4xx             → real problem (auth/OCID/quota): stop so you can fix it
+  └─ everything else → wait RETRY_INTERVAL, rotate AD, retry
 ```
 
+After a network error the same request is resent with the same
+`opc-retry-token`, so a lost answer can't create a duplicate instance.
+
+## Development
+
 ```bash
+cargo test          # unit tests; mock-server tests via OCI_FREE_CATCHER_ENDPOINT
 cargo clippy --workspace --all-targets -- -D warnings
-```
-
-```bash
 cargo fmt --all
 ```
 
-A read-only call against your own account:
+Crates: `crates/core` (OCI calls + retry loop), `crates/cli` (the binary).
+Request signing lives in
+[oci-request-signer](https://github.com/deeplabua/oci-request-signer), by the
+original author. Release binaries are built from tag pushes by
+`.github/workflows/release.yml` (linux-arm64 only, for now).
 
-```bash
-cargo run -- check
-```
+## Legal
 
-The README GIFs are recorded with [VHS](https://github.com/charmbracelet/vhs)
-against a local mock of the OCI API: `vhs assets/demo/demo.tape`. Tests for the
-legacy scripts are described in [`legacy/README.md`](legacy/README.md#tests).
-
----
-
-## Disclaimer
-
-This tool only calls the official OCI API with your own key, on a polite retry
-interval — it doesn't bypass any limits or do anything Oracle's own console
-doesn't. You're responsible for staying within your account's terms and free-tier
-limits. Provided as-is under the MIT License.
-
-## Contributing
-
-Issues and PRs welcome — especially: more OS/notification backends, smarter
-backoff, and region/AD presets.
-
-For the original A1-only version, see upstream
-[deeplabua/oci-arm-catcher](https://github.com/deeplabua/oci-arm-catcher).
-
-## Support
-
-If this caught you a free server:
-
-- ⭐ **[Star the repo](https://github.com/lg77xx/oci-free-catcher)** — it helps other people fighting "Out of host capacity" find it.
-- ☕ This is a fork; to support the original author, see the upstream repo,
-  [deeplabua/oci-arm-catcher](https://github.com/deeplabua/oci-arm-catcher).
-
-Both are completely optional. The tool is free and always will be.
-
-## License
-
-[MIT](LICENSE)
+Calls the official OCI API with your own key at a polite interval — nothing
+Oracle's console doesn't do. You're responsible for your account's terms.
+MIT — see [LICENSE](LICENSE); forked from
+[deeplabua/oci-arm-catcher](https://github.com/deeplabua/oci-arm-catcher), and
+the original A1-only version lives there.
